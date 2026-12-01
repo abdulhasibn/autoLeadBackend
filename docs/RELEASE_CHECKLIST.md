@@ -12,7 +12,7 @@ here is backward-compatible, so applying it early is safe for the code still on 
 ## Every release
 
 - [ ] `docs/MIGRATIONS_LOG.md` → **Pending on prod**: apply each listed migration to
-      **prod** (`lms_prod`, `tvfizfkunkcamrphrknc`) with Supabase MCP `apply_migration`,
+      **prod** (`lms_prod`, `bdjatzdckahmixnlbfug`, ap-south-1 since 2026-12-01) with Supabase MCP `apply_migration`,
       using the same file unchanged. Then move its row to **History** with the prod version.
       Prod writes need the user's explicit go-ahead.
 - [ ] `list_migrations` on dev and prod: same names on both.
@@ -24,7 +24,7 @@ here is backward-compatible, so applying it early is safe for the code still on 
 
 Added 2026-11-12, from abdulhasibn/autoLeadBackend#19 and abdulhasibn/autolead-frontend#15.
 
-- [ ] **Apply `lead_flow_gaps` to prod** (`supabase/migrations/20261112120000_lead_flow_gaps.sql`).
+- [x] **Apply `lead_flow_gaps` to prod** (`supabase/migrations/20261112120000_lead_flow_gaps.sql`).
       Already on dev (`20261112174824`). Until it's on prod:
   - closing a lead doesn't cancel its follow-ups;
   - assignees get no "car no longer available" / "car removed" notifications;
@@ -43,7 +43,7 @@ Added 2026-11-12, from abdulhasibn/autoLeadBackend#19 and abdulhasibn/autolead-f
 Added 2026-11-24, from abdulhasibn/autoLeadBackend#74 and abdulhasibn/autolead-frontend#103
 (new lead status `in_progress`).
 
-- [ ] **Check prod's migration history has its idempotency-key constraint** before applying
+- [x] **Check prod's migration history has its idempotency-key constraint** before applying
       anything. Dev lost `schema_migrations_idempotency_key_key` in the 2026-11-22 restore and
       `apply_migration` failed until it was re-added (Data operations log, 2026-11-24).
       db-inspector, read-only:
@@ -56,7 +56,7 @@ Added 2026-11-24, from abdulhasibn/autoLeadBackend#74 and abdulhasibn/autolead-f
 
   `1` means fine. `0` means re-add it on prod (user's go-ahead) before the migrations below.
 
-- [ ] **Apply the three `lead_status_in_progress*` migrations to prod, in order, before the
+- [x] **Apply the three `lead_status_in_progress*` migrations to prod, in order, before the
       backend merge:** `20261124120000_lead_status_in_progress`,
       `20261124120100_lead_status_in_progress_validate`,
       `20261124120200_lead_status_in_progress_functions`. Already on dev (`20261124010957`,
@@ -77,5 +77,7 @@ Added 2026-11-24, from abdulhasibn/autoLeadBackend#74 and abdulhasibn/autolead-f
       older backend, but its status menu would offer a status the old backend rejects.
 
 ## Done
+
+- 2026-12-01: new prod `bdjatzdckahmixnlbfug` built from all 40 repo migrations (MIGRATIONS_LOG History), covering `lead_flow_gaps`, the idempotency-key constraint and the three `lead_status_in_progress*` migrations above. Backend release abdulhasibn/autoLeadBackend#82 merged with an admin override of migration-lint (`docs/db-reviews/release-2026-12-01-new-prod.md`). Postman sync still open.
 
 _Nothing yet._

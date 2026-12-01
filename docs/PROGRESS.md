@@ -39,11 +39,11 @@
 | Field | Production | Dev |
 |-------|------------|-----|
 | Name | `lms_prod` | `lms_dev01` |
-| Ref | `tvfizfkunkcamrphrknc` | `alvatbwtxlptxrdiywwu` |
-| Region | Singapore | Mumbai |
-| URL | `https://tvfizfkunkcamrphrknc.supabase.co` | `https://alvatbwtxlptxrdiywwu.supabase.co` |
+| Ref | `bdjatzdckahmixnlbfug` | `alvatbwtxlptxrdiywwu` |
+| Region | Mumbai | Mumbai |
+| URL | `https://bdjatzdckahmixnlbfug.supabase.co` | `https://alvatbwtxlptxrdiywwu.supabase.co` |
 | Used by | `main` deploys | `dev` deploys and local `.env` |
-| Migrations applied | 26 (the 25 repo migrations + `lead_assignment_fix_user_id`, which is not in the repo) | same |
+| Migrations applied | 40 (all repo files, 2026-12-01; new project, fresh start) | 40 (39 repo files + hosted-only `lead_assignment_fix_user_id`; `web_events_preference_types_validate` not recorded) |
 | Roles seeded | admin, salesperson, owner, buyer | same |
 
 Apply migrations to `lms_dev01` first and to `lms_prod` only when the change is promoted to `main`.
