@@ -15,7 +15,7 @@
  *   SMTP_ADMIN_EMAIL       — sender address, e.g. the Gmail account itself
  *
  * Optional:
- *   SUPABASE_PROJECT_REF   — defaults to alvatbwtxlptxrdiywwu (lms_dev01); prod is tvfizfkunkcamrphrknc
+ *   SUPABASE_PROJECT_REF   — defaults to alvatbwtxlptxrdiywwu (lms_dev01); prod is bdjatzdckahmixnlbfug (lms_prod)
  *   SMTP_HOST              — default smtp.gmail.com
  *   SMTP_PORT              — default 587
  *   SMTP_USER              — default SMTP_ADMIN_EMAIL
