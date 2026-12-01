@@ -216,6 +216,143 @@
           }
         },
         {
+          "name": "Submit Preference Request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 or 200', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Asha Rao\",\n  \"phone\": \"98765 43210\",\n  \"budgetMax\": 1500000,\n  \"bodyTypes\": [\n    \"suv\",\n    \"hatchback\"\n  ],\n  \"fuelTypes\": [\n    \"petrol\"\n  ],\n  \"transmissions\": [\n    \"automatic\"\n  ],\n  \"make\": \"Hyundai\",\n  \"model\": \"Creta\",\n  \"referenceVehicleId\": \"{{vehicleId}}\",\n  \"attribution\": {\n    \"visitorId\": \"{{visitorId}}\",\n    \"sessionId\": \"{{webSessionId}}\",\n    \"firstTouch\": {\n      \"hasFbclid\": false,\n      \"hasGclid\": false,\n      \"referrer\": \"https://www.google.com\",\n      \"landingPath\": \"/\",\n      \"inAppBrowser\": null\n    },\n    \"lastTouch\": {\n      \"utmSource\": \"instagram\",\n      \"utmMedium\": \"paid_social\",\n      \"utmCampaign\": \"diwali\",\n      \"utmContent\": \"creta-reel\",\n      \"utmTerm\": \"instagram_reels\",\n      \"hasFbclid\": true,\n      \"hasGclid\": false,\n      \"landingPath\": \"/cars/{{vehicleId}}\",\n      \"inAppBrowser\": \"instagram\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/public/preference-requests",
+            "description": "**Story:** A website visitor who has not picked a car tells the showroom what they are looking for, so a salesperson can call them back with matches.\n\nPOST /public/preference-requests — a visitor leaves a contact plus what they are looking for; no car needed. `201` new lead, `200` merged into their open web lead → `{ outcome, showroom }`.\n\nAuth: none (anonymous, CORS limited to the site origins). Body limit 10 KB.\n\nBody: `fullName` (required, 2–80 letters), `phone` (required, Indian mobile in any common shape), `fax` (honeypot, leave empty; any value gets a fake `201` and nothing is recorded), `attribution` (optional, as on test-drive requests), `budgetMax` (optional, rupees, 50000–10000000), `bodyTypes` (optional, max 5 of hatchback, sedan, suv, muv, mpv, crossover, coupe, convertible, sports, pick-up), `fuelTypes` (optional, max 5 of petrol, diesel, cng, electric, hybrid), `transmissions` (optional, max 5 of manual, automatic, amt, cvt, dct), `make` / `model` (optional, ≤ 60 chars, matched to the catalog case-insensitively), `referenceVehicleId` (optional uuid; a car they liked, mentioned in the lead notes only).\n\nThe lead is a car-less `website` lead (source `instagram` / `facebook` for a Meta last touch). A contact's most recent open web lead with no car (status new, contacted, interested, follow_up) is merged into instead of duplicated. `showroom` is returned here, as on test-drive requests.\n\nErrors: `422 VALIDATION_ERROR`; `422 INVALID_PHONE`; `429 RATE_LIMITED` (5 per IP per hour, 3 per phone per day)."
+          },
+          "response": [
+            {
+              "name": "201 Created — new lead",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Asha Rao\",\n  \"phone\": \"98765 43210\",\n  \"budgetMax\": 1500000,\n  \"bodyTypes\": [\n    \"suv\",\n    \"hatchback\"\n  ],\n  \"fuelTypes\": [\n    \"petrol\"\n  ],\n  \"transmissions\": [\n    \"automatic\"\n  ],\n  \"make\": \"Hyundai\",\n  \"model\": \"Creta\",\n  \"referenceVehicleId\": \"{{vehicleId}}\",\n  \"attribution\": {\n    \"visitorId\": \"{{visitorId}}\",\n    \"sessionId\": \"{{webSessionId}}\",\n    \"firstTouch\": {\n      \"hasFbclid\": false,\n      \"hasGclid\": false,\n      \"referrer\": \"https://www.google.com\",\n      \"landingPath\": \"/\",\n      \"inAppBrowser\": null\n    },\n    \"lastTouch\": {\n      \"utmSource\": \"instagram\",\n      \"utmMedium\": \"paid_social\",\n      \"utmCampaign\": \"diwali\",\n      \"utmContent\": \"creta-reel\",\n      \"utmTerm\": \"instagram_reels\",\n      \"hasFbclid\": true,\n      \"hasGclid\": false,\n      \"landingPath\": \"/cars/{{vehicleId}}\",\n      \"inAppBrowser\": \"instagram\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/public/preference-requests",
+                "description": "**Story:** A website visitor who has not picked a car tells the showroom what they are looking for, so a salesperson can call them back with matches.\n\nPOST /public/preference-requests — a visitor leaves a contact plus what they are looking for; no car needed. `201` new lead, `200` merged into their open web lead → `{ outcome, showroom }`.\n\nAuth: none (anonymous, CORS limited to the site origins). Body limit 10 KB.\n\nBody: `fullName` (required, 2–80 letters), `phone` (required, Indian mobile in any common shape), `fax` (honeypot, leave empty; any value gets a fake `201` and nothing is recorded), `attribution` (optional, as on test-drive requests), `budgetMax` (optional, rupees, 50000–10000000), `bodyTypes` (optional, max 5 of hatchback, sedan, suv, muv, mpv, crossover, coupe, convertible, sports, pick-up), `fuelTypes` (optional, max 5 of petrol, diesel, cng, electric, hybrid), `transmissions` (optional, max 5 of manual, automatic, amt, cvt, dct), `make` / `model` (optional, ≤ 60 chars, matched to the catalog case-insensitively), `referenceVehicleId` (optional uuid; a car they liked, mentioned in the lead notes only).\n\nThe lead is a car-less `website` lead (source `instagram` / `facebook` for a Meta last touch). A contact's most recent open web lead with no car (status new, contacted, interested, follow_up) is merged into instead of duplicated. `showroom` is returned here, as on test-drive requests.\n\nErrors: `422 VALIDATION_ERROR`; `422 INVALID_PHONE`; `429 RATE_LIMITED` (5 per IP per hour, 3 per phone per day)."
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"outcome\": \"created\",\n  \"showroom\": {\n    \"name\": \"Wheels Experts\",\n    \"address\": \"100 Feet Road\",\n    \"city\": \"Bengaluru\",\n    \"phone\": \"+918888000000\",\n    \"openingHours\": null,\n    \"googleMapsUrl\": null\n  }\n}"
+            },
+            {
+              "name": "200 OK — merged into open lead",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Asha Rao\",\n  \"phone\": \"98765 43210\",\n  \"budgetMax\": 1500000,\n  \"bodyTypes\": [\n    \"suv\",\n    \"hatchback\"\n  ],\n  \"fuelTypes\": [\n    \"petrol\"\n  ],\n  \"transmissions\": [\n    \"automatic\"\n  ],\n  \"make\": \"Hyundai\",\n  \"model\": \"Creta\",\n  \"referenceVehicleId\": \"{{vehicleId}}\",\n  \"attribution\": {\n    \"visitorId\": \"{{visitorId}}\",\n    \"sessionId\": \"{{webSessionId}}\",\n    \"firstTouch\": {\n      \"hasFbclid\": false,\n      \"hasGclid\": false,\n      \"referrer\": \"https://www.google.com\",\n      \"landingPath\": \"/\",\n      \"inAppBrowser\": null\n    },\n    \"lastTouch\": {\n      \"utmSource\": \"instagram\",\n      \"utmMedium\": \"paid_social\",\n      \"utmCampaign\": \"diwali\",\n      \"utmContent\": \"creta-reel\",\n      \"utmTerm\": \"instagram_reels\",\n      \"hasFbclid\": true,\n      \"hasGclid\": false,\n      \"landingPath\": \"/cars/{{vehicleId}}\",\n      \"inAppBrowser\": \"instagram\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/public/preference-requests",
+                "description": "**Story:** A website visitor who has not picked a car tells the showroom what they are looking for, so a salesperson can call them back with matches.\n\nPOST /public/preference-requests — a visitor leaves a contact plus what they are looking for; no car needed. `201` new lead, `200` merged into their open web lead → `{ outcome, showroom }`.\n\nAuth: none (anonymous, CORS limited to the site origins). Body limit 10 KB.\n\nBody: `fullName` (required, 2–80 letters), `phone` (required, Indian mobile in any common shape), `fax` (honeypot, leave empty; any value gets a fake `201` and nothing is recorded), `attribution` (optional, as on test-drive requests), `budgetMax` (optional, rupees, 50000–10000000), `bodyTypes` (optional, max 5 of hatchback, sedan, suv, muv, mpv, crossover, coupe, convertible, sports, pick-up), `fuelTypes` (optional, max 5 of petrol, diesel, cng, electric, hybrid), `transmissions` (optional, max 5 of manual, automatic, amt, cvt, dct), `make` / `model` (optional, ≤ 60 chars, matched to the catalog case-insensitively), `referenceVehicleId` (optional uuid; a car they liked, mentioned in the lead notes only).\n\nThe lead is a car-less `website` lead (source `instagram` / `facebook` for a Meta last touch). A contact's most recent open web lead with no car (status new, contacted, interested, follow_up) is merged into instead of duplicated. `showroom` is returned here, as on test-drive requests.\n\nErrors: `422 VALIDATION_ERROR`; `422 INVALID_PHONE`; `429 RATE_LIMITED` (5 per IP per hour, 3 per phone per day)."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"outcome\": \"updated\",\n  \"showroom\": {\n    \"name\": \"Wheels Experts\",\n    \"address\": \"100 Feet Road\",\n    \"city\": \"Bengaluru\",\n    \"phone\": \"+918888000000\",\n    \"openingHours\": null,\n    \"googleMapsUrl\": null\n  }\n}"
+            },
+            {
+              "name": "422 — VALIDATION_ERROR",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"fullName\": \"Asha Rao\",\n  \"phone\": \"98765 43210\",\n  \"budgetMax\": 1500000,\n  \"bodyTypes\": [\n    \"suv\",\n    \"hatchback\"\n  ],\n  \"fuelTypes\": [\n    \"petrol\"\n  ],\n  \"transmissions\": [\n    \"automatic\"\n  ],\n  \"make\": \"Hyundai\",\n  \"model\": \"Creta\",\n  \"referenceVehicleId\": \"{{vehicleId}}\",\n  \"attribution\": {\n    \"visitorId\": \"{{visitorId}}\",\n    \"sessionId\": \"{{webSessionId}}\",\n    \"firstTouch\": {\n      \"hasFbclid\": false,\n      \"hasGclid\": false,\n      \"referrer\": \"https://www.google.com\",\n      \"landingPath\": \"/\",\n      \"inAppBrowser\": null\n    },\n    \"lastTouch\": {\n      \"utmSource\": \"instagram\",\n      \"utmMedium\": \"paid_social\",\n      \"utmCampaign\": \"diwali\",\n      \"utmContent\": \"creta-reel\",\n      \"utmTerm\": \"instagram_reels\",\n      \"hasFbclid\": true,\n      \"hasGclid\": false,\n      \"landingPath\": \"/cars/{{vehicleId}}\",\n      \"inAppBrowser\": \"instagram\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/public/preference-requests",
+                "description": "**Story:** A website visitor who has not picked a car tells the showroom what they are looking for, so a salesperson can call them back with matches.\n\nPOST /public/preference-requests — a visitor leaves a contact plus what they are looking for; no car needed. `201` new lead, `200` merged into their open web lead → `{ outcome, showroom }`.\n\nAuth: none (anonymous, CORS limited to the site origins). Body limit 10 KB.\n\nBody: `fullName` (required, 2–80 letters), `phone` (required, Indian mobile in any common shape), `fax` (honeypot, leave empty; any value gets a fake `201` and nothing is recorded), `attribution` (optional, as on test-drive requests), `budgetMax` (optional, rupees, 50000–10000000), `bodyTypes` (optional, max 5 of hatchback, sedan, suv, muv, mpv, crossover, coupe, convertible, sports, pick-up), `fuelTypes` (optional, max 5 of petrol, diesel, cng, electric, hybrid), `transmissions` (optional, max 5 of manual, automatic, amt, cvt, dct), `make` / `model` (optional, ≤ 60 chars, matched to the catalog case-insensitively), `referenceVehicleId` (optional uuid; a car they liked, mentioned in the lead notes only).\n\nThe lead is a car-less `website` lead (source `instagram` / `facebook` for a Meta last touch). A contact's most recent open web lead with no car (status new, contacted, interested, follow_up) is merged into instead of duplicated. `showroom` is returned here, as on test-drive requests.\n\nErrors: `422 VALIDATION_ERROR`; `422 INVALID_PHONE`; `429 RATE_LIMITED` (5 per IP per hour, 3 per phone per day)."
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json; charset=utf-8"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"budgetMax is too low\"\n  }\n}"
+            }
+          ]
+        },
+        {
           "name": "Send Analytics Events (beacon)",
           "event": [
             {
@@ -252,7 +389,7 @@
               }
             },
             "url": "{{baseUrl}}/public/events",
-            "description": "POST /public/events — always `204`, whatever happens (beacons never read the answer).\n\nThe site sends JSON with `Content-Type: text/plain` via `navigator.sendBeacon` so the request stays CORS-simple; `application/json` is accepted too. Body limit 16 KB.\n\nBody: `{ visitorId, sessionId, touch, events[1..20] }`. Event `type` ∈ `page_view | car_view | gallery_open | filter_apply | test_drive_open | whatsapp_click | call_click | directions_click`; `at` ISO time; `path` ≤ 300; `vehicleId?` uuid; `props?` ≤ 12 scalar values.\n\nDropped silently: bot / blank user agents, invalid bodies, events past 500 per session per hour. The channel is classified server-side; city comes from `x-vercel-ip-city`."
+            "description": "POST /public/events — always `204`, whatever happens (beacons never read the answer).\n\nThe site sends JSON with `Content-Type: text/plain` via `navigator.sendBeacon` so the request stays CORS-simple; `application/json` is accepted too. Body limit 16 KB.\n\nBody: `{ visitorId, sessionId, touch, events[1..20] }`. Event `type` ∈ `page_view | car_view | gallery_open | filter_apply | test_drive_open | whatsapp_click | call_click | directions_click | preference_open | preference_contact_submit | preference_details_submit`; `at` ISO time; `path` ≤ 300; `vehicleId?` uuid; `props?` ≤ 12 scalar values.\n\nDropped silently: bot / blank user agents, invalid bodies, events past 500 per session per hour. The channel is classified server-side; city comes from `x-vercel-ip-city`."
           }
         }
       ]
@@ -995,8 +1132,76 @@
               }
             },
             "url": "{{baseUrl}}/vehicles",
-            "description": "POST /vehicles — Admin or Salesperson. `showroomId` is optional: it defaults to your home showroom, and only admins may name another. Duplicate live registration → 409."
-          }
+            "description": "**Story:** A salesperson adds a second-hand car to the stock so leads can be matched to it.\n\nPOST /vehicles — Admin or Salesperson. `showroomId` is optional: it defaults to your home showroom, and only admins may name another. The registration is stored uppercase with spaces, dashes, dots and slashes removed, so `KA-01-AB-1234` and `KA01AB1234` are the same car. Duplicate live registration → 409."
+          },
+          "response": [
+            {
+              "id": "7712de6f-63fd-4ff7-a889-b47e940736c9",
+              "name": "201 Created — vehicle",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"showroomId\": \"{{showroomId}}\",\n  \"ownerId\": \"{{ownerId}}\",\n  \"variantId\": \"{{variantId}}\",\n  \"year\": 2019,\n  \"registrationNumber\": \"KA01AB1234\",\n  \"fuelType\": \"petrol\",\n  \"transmission\": \"manual\",\n  \"kmDriven\": 42000,\n  \"numPreviousOwners\": 1,\n  \"colour\": \"White\",\n  \"insuranceValidUntil\": null,\n  \"rcStatus\": \"clear\",\n  \"serviceHistory\": \"full\",\n  \"accidentHistory\": false,\n  \"loanStatus\": \"clear\",\n  \"location\": \"Bengaluru\",\n  \"description\": null,\n  \"acquisitionType\": \"consignment\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/vehicles"
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"b7e1f0c2-4a5d-4c1e-9f3a-2d6b8e0a1c55\",\n  \"showroomId\": \"3f1c2a9e-5b7d-4e8f-a1c2-9d0e4b6a7c81\",\n  \"ownerId\": \"8a2d4c6e-1f3b-4d5a-9e7c-0b2a4c6e8f10\",\n  \"variantId\": \"5c7e9a1b-3d5f-4b7d-8e9a-1c3e5a7b9d20\",\n  \"makeName\": \"BMW\",\n  \"modelName\": \"3 Series\",\n  \"variantName\": \"320d\",\n  \"year\": 2019,\n  \"registrationNumber\": \"KA01AB1234\",\n  \"fuelType\": \"petrol\",\n  \"transmission\": \"manual\",\n  \"kmDriven\": 42000,\n  \"numPreviousOwners\": 1,\n  \"colour\": \"White\",\n  \"insuranceValidUntil\": null,\n  \"rcStatus\": \"clear\",\n  \"serviceHistory\": \"full\",\n  \"accidentHistory\": false,\n  \"loanStatus\": \"clear\",\n  \"location\": \"Bengaluru\",\n  \"description\": null,\n  \"status\": \"open\",\n  \"soldLeadId\": null,\n  \"acquisitionType\": \"consignment\",\n  \"submittedBy\": \"2e4a6c8e-0a2c-4e6a-8c0e-2a4c6e8a0c42\",\n  \"createdAt\": \"2026-11-17T10:00:00.000Z\",\n  \"updatedAt\": \"2026-11-17T10:00:00.000Z\",\n  \"frontImageUrl\": null,\n  \"frontImageUrlExpiresAt\": null,\n  \"linkedLeadCount\": 0\n}"
+            },
+            {
+              "id": "fbaa5829-929b-430d-b591-e7858e466408",
+              "name": "409 — CONFLICT (same plate, typed with dashes)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"showroomId\": \"{{showroomId}}\",\n  \"ownerId\": \"{{ownerId}}\",\n  \"variantId\": \"{{variantId}}\",\n  \"year\": 2019,\n  \"registrationNumber\": \"KA-01-AB-1234\",\n  \"fuelType\": \"petrol\",\n  \"transmission\": \"manual\",\n  \"kmDriven\": 42000,\n  \"numPreviousOwners\": 1,\n  \"colour\": \"White\",\n  \"insuranceValidUntil\": null,\n  \"rcStatus\": \"clear\",\n  \"serviceHistory\": \"full\",\n  \"accidentHistory\": false,\n  \"loanStatus\": \"clear\",\n  \"location\": \"Bengaluru\",\n  \"description\": null,\n  \"acquisitionType\": \"consignment\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": "{{baseUrl}}/vehicles"
+              },
+              "status": "Conflict",
+              "code": 409,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"error\": {\n    \"code\": \"CONFLICT\",\n    \"message\": \"Vehicle with this registration number already exists\"\n  }\n}"
+            }
+          ]
         },
         {
           "name": "List Vehicles",
@@ -1168,7 +1373,7 @@
               }
             },
             "url": "{{baseUrl}}/vehicles/{{vehicleId}}/media",
-            "description": "POST /vehicles/:id/media — object must already exist in storage."
+            "description": "POST /vehicles/:id/media — object must already exist in storage and be a real JPEG, PNG or WebP (else 422 INVALID_FILE_CONTENT and the object is removed)."
           }
         },
         {
@@ -1334,6 +1539,12 @@
               "path": ["leads"],
               "query": [
                 {
+                  "key": "sort",
+                  "value": "-budget",
+                  "description": "-created (default), created, -updated, updated, -budget, budget",
+                  "disabled": true
+                },
+                {
                   "key": "limit",
                   "value": "20"
                 },
@@ -1365,12 +1576,21 @@
           }
         },
         {
+          "name": "Contact Lookup by Phone",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/leads/contact-lookup?phone=9876543210",
+            "description": "**Story:** While creating a lead, staff learn whether the phone already belongs to a contact, so they see the existing name instead of renaming that contact.\n\nGET /leads/contact-lookup?phone= — Admin or Salesperson.\n\n- `phone` (required): an Indian mobile in any common shape (`98765 43210`, `+91…`, `0…`); anything else answers 422.\n\n200 `{ \"exists\", \"contact\": { \"id\", \"fullName\" } | null }`. `contact` is filled for admins only; a salesperson gets `exists` with `contact: null`. Creating a lead with that phone reuses the contact and never renames it."
+          }
+        },
+        {
           "name": "Vehicle Lead Matches",
           "request": {
             "method": "GET",
             "header": [],
             "url": "{{baseUrl}}/leads/vehicle-matches/{{vehicleId}}?minScore=60&limit=10",
-            "description": "**Story:** On a car's detail screen, staff see how well each linked lead's preference fits the car, plus open leads worth calling about it.\n\nGET /leads/vehicle-matches/:vehicleId — Admin or Salesperson (a salesperson only gets leads assigned to them).\n\n- `minScore` (optional int 0–100, default 60): lowest score for a suggestion.\n- `limit` (optional int 1–50, default 10): most suggestions.\n\n200 `{ vehicle, linked, suggested, truncated }`:\n- `vehicle`: the car's matchable attributes (make/model/variant ids + names, year, kmDriven, colour, fuelType, transmission, bodyTypes, numPreviousOwners, listedPrice or null).\n- `linked`: every lead linked to the car, best match first; each is the lead object plus `match: { score, evaluatedCriteria, breakdown[] } | null` (null = no preference).\n- `suggested`: open (`new` / `not_now` / `vehicle_unavailable`), unlinked leads in the car's showroom scoring ≥ minScore on ≥ 2 criteria.\n- `truncated`: only the newest 1000 open leads were scored.\n- breakdown item: `criterion` (catalog|budget|year|km|fuelType|transmission|bodyType|previousOwners|colour), `weight`, `earned`, `outcome` (match|partial|miss|unknown).\n\nErrors: 404 unknown car; 422 VALIDATION_ERROR on bad query; 403 non-staff."
+            "description": "**Story:** On a car's detail screen, staff see how well each linked lead's preference fits the car, plus open leads worth calling about it.\n\nGET /leads/vehicle-matches/:vehicleId — Admin or Salesperson (a salesperson only gets leads assigned to them).\n\n- `minScore` (optional int 0–100, default 60): lowest score for a suggestion.\n- `limit` (optional int 1–50, default 10): most suggestions.\n\n200 `{ vehicle, linked, suggested, truncated }`:\n- `vehicle`: the car's matchable attributes (make/model/variant ids + names, year, kmDriven, colour, fuelType, transmission, bodyTypes, numPreviousOwners, listedPrice or null).\n- `linked`: every lead linked to the car, best match first; each is the lead object plus `match: { score, evaluatedCriteria, breakdown[] } | null` (null = no preference).\n- `suggested`: open (`new` / `in_progress` / `not_now` / `vehicle_unavailable`), unlinked leads in the car's showroom scoring ≥ minScore on ≥ 2 criteria.\n- `truncated`: only the newest 1000 open leads were scored.\n- breakdown item: `criterion` (catalog|budget|year|km|fuelType|transmission|bodyType|previousOwners|colour), `weight`, `earned`, `outcome` (match|partial|miss|unknown).\n\nErrors: 404 unknown car; 422 VALIDATION_ERROR on bad query; 403 non-staff."
           },
           "response": []
         },
@@ -1537,7 +1757,30 @@
               }
             },
             "url": "{{baseUrl}}/leads/{{leadId}}/status",
-            "description": "POST /leads/:id/status — 200 `{ status, vehicleSold }`. new → not_now | booking_confirmed | lost; not_now → new | booking_confirmed | lost; booking_confirmed → converted | lost; vehicle_unavailable → new | not_now | booking_confirmed | lost. booking_confirmed/converted need a vehicle (422 LEAD_REQUIRES_VEHICLE); vehicle_unavailable is system-only. Invalid transition → 422."
+            "description": "POST /leads/:id/status — 200 `{ status, vehicleSold }`. new → in_progress | not_now | booking_confirmed | lost; in_progress → not_now | booking_confirmed | lost; not_now → new | in_progress | booking_confirmed | lost; booking_confirmed → converted | lost; vehicle_unavailable → new | in_progress | not_now | booking_confirmed | lost. booking_confirmed/converted need a vehicle (422 LEAD_REQUIRES_VEHICLE); vehicle_unavailable is system-only. Invalid transition → 422."
+          }
+        },
+        {
+          "name": "Sell Vehicle To Lead",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"notes\": \"Sold at the showroom\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/leads/{{leadId}}/sell",
+            "description": "**Story:** \"Mark as sold\" from the CRM: one request links the car, confirms the booking and converts the lead.\n\nPOST /leads/:id/sell — 200 `{ status: \"converted\", vehicleSold: true }`.\n\n**Auth:** Bearer, staff on leads they may work.\n\n- Links the car if needed, confirms the booking if needed, then converts the lead: the car becomes sold and its other active leads move to `vehicle_unavailable`.\n- Checked before any write: closed lead → `422 LEAD_CLOSED`; car not open/linked → `422 VEHICLE_NOT_LINKABLE` (skipped when already booked on this car).\n- A later failure restores the lead's old status and car, unless the car was already marked sold: then repeat the request to finish.\n- Already converted on this car → same `200`. See docs/api.md."
           }
         },
         {
@@ -2520,7 +2763,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/finance/vault/confirm",
-                "description": "**Story:** Right after setup, the admin types the recovery key back in to prove it was saved; that activates finance.\n\nPOST /finance/vault/confirm — activates a pending vault.\n\n**Auth:** Bearer, Admin only.\n\n- Body `recoveryKey` (string, required): `RK-` key from setup. Case, spaces, dashes and O/I/L look-alikes are ignored; the prefix is optional.\n- `200` vault status with `confirmed: true`.\n- `422 INVALID_FINANCE_KEY` wrong key (counts toward the lockout); `422 VALIDATION_ERROR` not key-shaped; `409 FINANCE_NOT_INITIALIZED` no vault; `409 FINANCE_ALREADY_INITIALIZED` already confirmed; `429 FINANCE_UNLOCK_BLOCKED`.\n\n- Every finance response sends `Cache-Control: no-store`.\n- Salespeople get `403 FORBIDDEN`. See docs/api.md#finance--admin-only-encrypted-adr-0014.",
+                "description": "**Story:** Right after setup, the admin types the recovery key back in to prove it was saved; that activates finance.\n\nPOST /finance/vault/confirm — activates a pending vault.\n\n**Auth:** Bearer, Admin only.\n\n- Body `recoveryKey` (string, required): `RK-` key from setup. Case, spaces, dashes and O/I/L look-alikes are ignored; the prefix is optional.\n- `200` vault status with `confirmed: true`.\n- `422 INVALID_FINANCE_KEY` wrong key (counts toward the lockout; `error.details.attemptsLeft` = tries left before the 15-minute pause); `422 VALIDATION_ERROR` not key-shaped; `409 FINANCE_NOT_INITIALIZED` no vault; `409 FINANCE_ALREADY_INITIALIZED` already confirmed; `429 FINANCE_UNLOCK_BLOCKED`.\n\n- Every finance response sends `Cache-Control: no-store`.\n- Salespeople get `403 FORBIDDEN`. See docs/api.md#finance--admin-only-encrypted-adr-0014.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"recoveryKey\": \"{{recoveryKey}}\"\n}",
@@ -2596,7 +2839,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"error\": {\n    \"code\": \"INVALID_FINANCE_KEY\",\n    \"message\": \"The key is not correct\"\n  }\n}"
+                  "body": "{\n  \"error\": {\n    \"code\": \"INVALID_FINANCE_KEY\",\n    \"message\": \"The key is not correct\",\n    \"details\": {\n      \"attemptsLeft\": 2\n    }\n  }\n}"
                 }
               ]
             },
@@ -2625,7 +2868,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/finance/unlock",
-                "description": "**Story:** The admin enters the finance key to open the finance screens; the app gets a session token to send with every finance request.\n\nPOST /finance/unlock — starts an unlock session.\n\n**Auth:** Bearer, Admin only.\n\n- Body `financeKey` (string, required): `FK-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`, forgiving input as for the recovery key.\n- `200` `{ sessionToken, expiresAt }`. Send the token as `X-Finance-Session`. Keep it in memory (web) or Keychain/Keystore (mobile).\n- The session locks after 30 minutes idle (each finance request extends it) and after 8 hours at most.\n- `422 INVALID_FINANCE_KEY`; five wrong keys in 15 minutes → `429 FINANCE_UNLOCK_BLOCKED` for 15 minutes; `409 FINANCE_VAULT_NOT_CONFIRMED`; `409 FINANCE_NOT_INITIALIZED`.\n- The test script stores the token as `financeSessionToken`.\n\n- Every finance response sends `Cache-Control: no-store`.\n- Salespeople get `403 FORBIDDEN`. See docs/api.md#finance--admin-only-encrypted-adr-0014.",
+                "description": "**Story:** The admin enters the finance key to open the finance screens; the app gets a session token to send with every finance request.\n\nPOST /finance/unlock — starts an unlock session.\n\n**Auth:** Bearer, Admin only.\n\n- Body `financeKey` (string, required): `FK-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX`, forgiving input as for the recovery key.\n- `200` `{ sessionToken, expiresAt }`. Send the token as `X-Finance-Session`. Keep it in memory (web) or Keychain/Keystore (mobile).\n- The session locks after 30 minutes idle (each finance request extends it) and after 8 hours at most.\n- `422 INVALID_FINANCE_KEY` (with `error.details.attemptsLeft`, the tries left before the pause); five wrong keys in 15 minutes → `429 FINANCE_UNLOCK_BLOCKED` for 15 minutes; `409 FINANCE_VAULT_NOT_CONFIRMED`; `409 FINANCE_NOT_INITIALIZED`.\n- The test script stores the token as `financeSessionToken`.\n\n- Every finance response sends `Cache-Control: no-store`.\n- Salespeople get `403 FORBIDDEN`. See docs/api.md#finance--admin-only-encrypted-adr-0014.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"financeKey\": \"{{financeKey}}\"\n}",
@@ -2701,7 +2944,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"error\": {\n    \"code\": \"INVALID_FINANCE_KEY\",\n    \"message\": \"The key is not correct\"\n  }\n}"
+                  "body": "{\n  \"error\": {\n    \"code\": \"INVALID_FINANCE_KEY\",\n    \"message\": \"The key is not correct\",\n    \"details\": {\n      \"attemptsLeft\": 2\n    }\n  }\n}"
                 },
                 {
                   "id": "992a2a59-05b4-4c1b-90c8-2f1a56c9ae8d",
@@ -3005,7 +3248,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"error\": {\n    \"code\": \"INVALID_FINANCE_KEY\",\n    \"message\": \"The key is not correct\"\n  }\n}"
+                  "body": "{\n  \"error\": {\n    \"code\": \"INVALID_FINANCE_KEY\",\n    \"message\": \"The key is not correct\",\n    \"details\": {\n      \"attemptsLeft\": 2\n    }\n  }\n}"
                 }
               ]
             }
@@ -3465,10 +3708,16 @@
                       "value": "0",
                       "description": "",
                       "disabled": true
+                    },
+                    {
+                      "key": "leadId",
+                      "value": "{{leadId}}",
+                      "description": "Only this buyer's entries; needs vehicleId",
+                      "disabled": true
                     }
                   ]
                 },
-                "description": "**Story:** The admin reviews money in and out for a month, a car, or a tag, with totals at the top.\n\nGET /finance/entries — the ledger, filtered, sorted and paged after decryption.\n\n**Auth:** Bearer, Admin only.\n\n- `from`, `to` (YYYY-MM-DD, inclusive): required, at most 366 days apart, unless `vehicleId` is set.\n- `vehicleId` (uuid): one car's entries, any dates. `unlinked=true`: business entries only.\n- `kind`: `income` | `expense`. `showroomId` (uuid).\n- `tagId`: comma-separated tag ids (any of). `purpose`: comma-separated `purchase`, `cost`, `sale`, `other`, `general`.\n- `minAmount`, `maxAmount`: rupees. `search`: party, note and tag names.\n- `sort`: `date` (newest first, default), `-date`, `amount` (largest first), `-amount`. `limit` (1–100, default 20), `offset`.\n- `200` `{ items, total, limit, offset, truncated, totals: { income, expense, net } }`; totals cover every match. `truncated` means over 5,000 rows matched.\n- `422 DATE_RANGE_REQUIRED` / `DATE_RANGE_TOO_LONG` / `INVALID_DATE_RANGE`.\n\n- Needs `X-Finance-Session` from Finance › Vault › Unlock; without a live one → `423 FINANCE_LOCKED`.\n- Admin only (`403` otherwise). See docs/api.md#finance--tags-and-entries."
+                "description": "**Story:** The admin reviews money in and out for a month, a car, or a tag, with totals at the top.\n\nGET /finance/entries — the ledger, filtered, sorted and paged after decryption.\n\n**Auth:** Bearer, Admin only.\n\n- `from`, `to` (YYYY-MM-DD, inclusive): required, at most 366 days apart, unless `vehicleId` is set.\n- `vehicleId` (uuid): one car's entries, any dates. `unlinked=true`: business entries only.\n- `kind`: `income` | `expense`. `showroomId` (uuid).\n- `tagId`: comma-separated tag ids (any of). `purpose`: comma-separated `purchase`, `cost`, `sale`, `other`, `general`.\n- `minAmount`, `maxAmount`: rupees. `search`: party, note and tag names.\n- `sort`: `date` (newest first, default), `-date`, `amount` (largest first), `-amount`. `limit` (1–100, default 20), `offset`.\n- `200` `{ items, total, limit, offset, truncated, totals: { income, expense, net } }`; totals cover every match. `truncated` means over 5,000 rows matched.\n- `422 DATE_RANGE_REQUIRED` / `DATE_RANGE_TOO_LONG` / `INVALID_DATE_RANGE`.\n\n- Needs `X-Finance-Session` from Finance › Vault › Unlock; without a live one → `423 FINANCE_LOCKED`.\n- Admin only (`403` otherwise). See docs/api.md#finance--tags-and-entries.\n- `leadId` (uuid, BE-77): only that buyer's entries; requires `vehicleId` (else `422`)."
               },
               "response": [
                 {
@@ -3562,6 +3811,12 @@
                           "value": "0",
                           "description": "",
                           "disabled": true
+                        },
+                        {
+                          "key": "leadId",
+                          "value": "{{leadId}}",
+                          "description": "Only this buyer's entries; needs vehicleId",
+                          "disabled": true
                         }
                       ]
                     }
@@ -3575,7 +3830,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"items\": [\n    {\n      \"id\": \"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d\",\n      \"kind\": \"expense\",\n      \"amount\": 5000,\n      \"entryDate\": \"2026-10-20\",\n      \"purpose\": \"cost\",\n      \"tags\": [\n        {\n          \"id\": \"7c1e2a9b-4d3f-4e8a-9b1c-2d3e4f5a6b7c\",\n          \"name\": \"Painting\",\n          \"color\": \"#E53935\",\n          \"archived\": false,\n          \"createdAt\": \"2026-11-02T10:00:00.000Z\",\n          \"updatedAt\": \"2026-11-02T10:00:00.000Z\"\n        }\n      ],\n      \"vehicle\": {\n        \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n        \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n      },\n      \"party\": \"Ace Paints\",\n      \"note\": \"Bonnet and bumper\",\n      \"showroomId\": \"b0000000-0000-4000-8000-000000000001\",\n      \"recordedBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\n      \"createdAt\": \"2026-11-02T10:05:00.000Z\",\n      \"updatedAt\": \"2026-11-02T10:05:00.000Z\"\n    }\n  ],\n  \"total\": 1,\n  \"limit\": 20,\n  \"offset\": 0,\n  \"truncated\": false,\n  \"totals\": {\n    \"income\": 0,\n    \"expense\": 5000,\n    \"net\": -5000\n  }\n}"
+                  "body": "{\n  \"items\": [\n    {\n      \"id\": \"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d\",\n      \"kind\": \"expense\",\n      \"amount\": 5000,\n      \"entryDate\": \"2026-10-20\",\n      \"purpose\": \"cost\",\n      \"tags\": [\n        {\n          \"id\": \"7c1e2a9b-4d3f-4e8a-9b1c-2d3e4f5a6b7c\",\n          \"name\": \"Painting\",\n          \"color\": \"#E53935\",\n          \"archived\": false,\n          \"createdAt\": \"2026-11-02T10:00:00.000Z\",\n          \"updatedAt\": \"2026-11-02T10:00:00.000Z\"\n        }\n      ],\n      \"vehicle\": {\n        \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n        \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n      },\n      \"party\": \"Ace Paints\",\n      \"note\": \"Bonnet and bumper\",\n      \"showroomId\": \"b0000000-0000-4000-8000-000000000001\",\n      \"recordedBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\n      \"createdAt\": \"2026-11-02T10:05:00.000Z\",\n      \"updatedAt\": \"2026-11-02T10:05:00.000Z\",\n      \"lead\": null\n    }\n  ],\n  \"total\": 1,\n  \"limit\": 20,\n  \"offset\": 0,\n  \"truncated\": false,\n  \"totals\": {\n    \"income\": 0,\n    \"expense\": 5000,\n    \"net\": -5000\n  }\n}"
                 },
                 {
                   "id": "fe12a411-b990-4843-9983-c21815697cc6",
@@ -3668,6 +3923,12 @@
                           "value": "0",
                           "description": "",
                           "disabled": true
+                        },
+                        {
+                          "key": "leadId",
+                          "value": "{{leadId}}",
+                          "description": "Only this buyer's entries; needs vehicleId",
+                          "disabled": true
                         }
                       ]
                     }
@@ -3714,10 +3975,238 @@
                   }
                 ],
                 "url": "{{baseUrl}}/finance/entries",
-                "description": "**Story:** The admin records money paid or received, from the ledger or straight from a car's screen.\n\nPOST /finance/entries — records one entry.\n\n**Auth:** Bearer, Admin only.\n\n- `kind` (required): `income` (received) or `expense` (paid); fixed after creation.\n- `amount` (number, required): rupees above zero, two decimals at most.\n- `entryDate` (YYYY-MM-DD, required).\n- `tagIds` (uuid[], optional, ≤ 10): existing, non-archived tags.\n- `vehicleId` (uuid or null): link to a car; the entry takes the car's showroom.\n- `purpose` (optional): car-linked expense `purchase` | `cost` (default); car-linked income `sale` (default) | `other`; no car → `general`.\n- `party` (≤ 120), `note` (≤ 1000): optional.\n- `showroomId` (uuid, optional): business entries only; defaults to your home showroom.\n- `201` the entry. `404` unknown car; `422 FINANCE_TAG_NOT_FOUND`, `FINANCE_TAG_ARCHIVED`, `INVALID_ENTRY_PURPOSE`, `ENTRY_SHOWROOM_FOLLOWS_VEHICLE`, `SHOWROOM_REQUIRED`.\n- The test script stores the id as `financeEntryId`.\n\n- Needs `X-Finance-Session` from Finance › Vault › Unlock; without a live one → `423 FINANCE_LOCKED`.\n- Admin only (`403` otherwise). See docs/api.md#finance--tags-and-entries.",
+                "description": "**Story:** The admin records money paid or received, from the ledger or straight from a car's screen.\n\nPOST /finance/entries — records one entry.\n\n**Auth:** Bearer, Admin only.\n\n- `kind` (required): `income` (received) or `expense` (paid); fixed after creation.\n- `amount` (number, required): rupees above zero, two decimals at most.\n- `entryDate` (YYYY-MM-DD, required).\n- `tagIds` (uuid[], optional, ≤ 10): existing, non-archived tags.\n- `vehicleId` (uuid or null): link to a car; the entry takes the car's showroom.\n- `purpose` (optional): car-linked expense `purchase` | `cost` (default); car-linked income `sale` (default) | `other`; no car → `general`.\n- `party` (≤ 120), `note` (≤ 1000): optional.\n- `showroomId` (uuid, optional): business entries only; defaults to your home showroom.\n- `201` the entry. `404` unknown car; `422 FINANCE_TAG_NOT_FOUND`, `FINANCE_TAG_ARCHIVED`, `INVALID_ENTRY_PURPOSE`, `ENTRY_SHOWROOM_FOLLOWS_VEHICLE`, `SHOWROOM_REQUIRED`.\n- The test script stores the id as `financeEntryId`.\n\n- Needs `X-Finance-Session` from Finance › Vault › Unlock; without a live one → `423 FINANCE_LOCKED`.\n- Admin only (`403` otherwise). See docs/api.md#finance--tags-and-entries.\n- A `sale` payment needs a buyer: the car is sold or has a booking-confirmed lead, else `422 SALE_NOT_RECORDED` (car income defaults to `sale`; send `other` otherwise).\n- `leadId` (uuid, optional; BE-77): the buyer a `sale` payment or `refund` belongs to. Omitted: the car's only current buyer (sold lead, else the only booking-confirmed lead). Ignored on other purposes.\n- `purpose` also accepts expense `refund` (money paid back to a buyer; car-linked only).\n- Extra 422s: `SALE_LEAD_REQUIRED` (`details.bookedLeadIds`), `SALE_LEAD_NOT_ON_CAR` (`details.leadId`), `REFUND_LEAD_REQUIRED`, `REFUND_ABOVE_PAID` (`details` `{ paid, refunded, requested, refundable }`).\n- Every `FinanceEntry` response carries `lead: { id, name } | null`.",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"kind\": \"expense\",\n  \"amount\": 5000,\n  \"entryDate\": \"2026-10-20\",\n  \"tagIds\": [\n    \"{{financeTagId}}\"\n  ],\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"purpose\": null,\n  \"party\": \"Ace Paints\",\n  \"note\": \"Bonnet and bumper\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [
+                {
+                  "id": "6fb655ef-d9b9-49c5-ae56-66bef56dbef6",
+                  "name": "201 Created — car cost",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Finance-Session",
+                        "value": "{{financeSessionToken}}"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/finance/entries",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"kind\": \"expense\",\n  \"amount\": 5000,\n  \"entryDate\": \"2026-10-20\",\n  \"tagIds\": [\n    \"{{financeTagId}}\"\n  ],\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"purpose\": null,\n  \"party\": \"Ace Paints\",\n  \"note\": \"Bonnet and bumper\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": \"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d\",\n  \"kind\": \"expense\",\n  \"amount\": 5000,\n  \"entryDate\": \"2026-10-20\",\n  \"purpose\": \"cost\",\n  \"tags\": [\n    {\n      \"id\": \"7c1e2a9b-4d3f-4e8a-9b1c-2d3e4f5a6b7c\",\n      \"name\": \"Painting\",\n      \"color\": \"#E53935\",\n      \"archived\": false,\n      \"createdAt\": \"2026-11-02T10:00:00.000Z\",\n      \"updatedAt\": \"2026-11-02T10:00:00.000Z\"\n    }\n  ],\n  \"vehicle\": {\n    \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n  },\n  \"party\": \"Ace Paints\",\n  \"note\": \"Bonnet and bumper\",\n  \"showroomId\": \"b0000000-0000-4000-8000-000000000001\",\n  \"recordedBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\n  \"createdAt\": \"2026-11-02T10:05:00.000Z\",\n  \"updatedAt\": \"2026-11-02T10:05:00.000Z\",\n  \"lead\": null\n}"
+                },
+                {
+                  "id": "42d120b9-bd1d-4c32-947a-3b622adcb960",
+                  "name": "422 — INVALID_ENTRY_PURPOSE",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Finance-Session",
+                        "value": "{{financeSessionToken}}"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/finance/entries",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"kind\": \"expense\",\n  \"amount\": 5000,\n  \"entryDate\": \"2026-10-20\",\n  \"tagIds\": [\n    \"{{financeTagId}}\"\n  ],\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"purpose\": null,\n  \"party\": \"Ace Paints\",\n  \"note\": \"Bonnet and bumper\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Unprocessable Entity",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"error\": {\n    \"code\": \"INVALID_ENTRY_PURPOSE\",\n    \"message\": \"A car-linked expense can only have purpose purchase or cost\"\n  }\n}"
+                },
+                {
+                  "id": "e24ea35d-134a-466b-a20f-2402e2ffc297",
+                  "name": "201 Created — refund to a buyer",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Finance-Session",
+                        "value": "{{financeSessionToken}}"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/finance/entries",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"kind\": \"expense\",\n  \"amount\": 50000,\n  \"entryDate\": \"2026-10-22\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"purpose\": \"refund\",\n  \"leadId\": \"5c0f6a52-1c52-4d2b-9a43-0e2f6a1b7c10\",\n  \"note\": \"Token returned\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"id\": \"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d\",\n  \"kind\": \"expense\",\n  \"amount\": 50000,\n  \"entryDate\": \"2026-10-20\",\n  \"purpose\": \"refund\",\n  \"tags\": [],\n  \"vehicle\": {\n    \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n  },\n  \"party\": null,\n  \"note\": \"Token returned\",\n  \"showroomId\": \"b0000000-0000-4000-8000-000000000001\",\n  \"recordedBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\n  \"createdAt\": \"2026-11-02T10:05:00.000Z\",\n  \"updatedAt\": \"2026-11-02T10:05:00.000Z\",\n  \"lead\": {\n    \"id\": \"5c0f6a52-1c52-4d2b-9a43-0e2f6a1b7c10\",\n    \"name\": \"Anil Kumar\"\n  }\n}"
+                },
+                {
+                  "id": "ea76953a-f281-4fbd-aabc-0244d82d804b",
+                  "name": "422 — REFUND_ABOVE_PAID",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Finance-Session",
+                        "value": "{{financeSessionToken}}"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/finance/entries",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"kind\": \"expense\",\n  \"amount\": 60000,\n  \"entryDate\": \"2026-10-22\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"purpose\": \"refund\",\n  \"leadId\": \"5c0f6a52-1c52-4d2b-9a43-0e2f6a1b7c10\",\n  \"note\": \"Token returned\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Unprocessable Entity",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"error\": {\n    \"code\": \"REFUND_ABOVE_PAID\",\n    \"message\": \"This refunds more than that buyer has paid on this car\",\n    \"details\": {\n      \"paid\": 50000,\n      \"refunded\": 0,\n      \"requested\": 60000,\n      \"refundable\": 50000\n    }\n  }\n}"
+                },
+                {
+                  "id": "3233130e-b152-4c63-8b49-3dfa36e945d6",
+                  "name": "422 — SALE_LEAD_REQUIRED",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Finance-Session",
+                        "value": "{{financeSessionToken}}"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/finance/entries",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"kind\": \"income\",\n  \"amount\": 50000,\n  \"entryDate\": \"2026-10-22\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"purpose\": \"sale\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Unprocessable Entity",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"error\": {\n    \"code\": \"SALE_LEAD_REQUIRED\",\n    \"message\": \"Several buyers have booked this car: say which lead paid\",\n    \"details\": {\n      \"bookedLeadIds\": [\n        \"5c0f6a52-1c52-4d2b-9a43-0e2f6a1b7c10\",\n        \"7d1e8b63-2d63-4e3c-8b54-1f3a7b2c8d21\"\n      ]\n    }\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Create Seller Payment With Deal",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                      "if (pm.response.code === 201) {",
+                      "  pm.collectionVariables.set('financeEntryId', pm.response.json().id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "X-Finance-Session",
+                    "value": "{{financeSessionToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/finance/entries",
+                "description": "Payment to the seller on a car with no deal yet: the deal terms are saved with it. Without `deal` this is 422 DEAL_TERMS_REQUIRED; above the purchase rate it is 422 SELLER_PAID_ABOVE_RATE unless keepOverpayment is true.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"kind\": \"expense\",\n  \"amount\": 880000,\n  \"entryDate\": \"2026-11-22\",\n  \"tagIds\": [],\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"purpose\": \"purchase\",\n  \"party\": null,\n  \"note\": null,\n  \"showroomId\": null,\n  \"deal\": {\n    \"purchaseRate\": 880000,\n    \"purchasedOn\": \"2026-11-20\"\n  },\n  \"keepOverpayment\": false\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -3847,7 +4336,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"id\": \"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d\",\n  \"kind\": \"expense\",\n  \"amount\": 5000,\n  \"entryDate\": \"2026-10-20\",\n  \"purpose\": \"cost\",\n  \"tags\": [\n    {\n      \"id\": \"7c1e2a9b-4d3f-4e8a-9b1c-2d3e4f5a6b7c\",\n      \"name\": \"Painting\",\n      \"color\": \"#E53935\",\n      \"archived\": false,\n      \"createdAt\": \"2026-11-02T10:00:00.000Z\",\n      \"updatedAt\": \"2026-11-02T10:00:00.000Z\"\n    }\n  ],\n  \"vehicle\": {\n    \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n  },\n  \"party\": \"Ace Paints\",\n  \"note\": \"Bonnet and bumper\",\n  \"showroomId\": \"b0000000-0000-4000-8000-000000000001\",\n  \"recordedBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\n  \"createdAt\": \"2026-11-02T10:05:00.000Z\",\n  \"updatedAt\": \"2026-11-02T10:05:00.000Z\"\n}"
+                  "body": "{\n  \"id\": \"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d\",\n  \"kind\": \"expense\",\n  \"amount\": 5000,\n  \"entryDate\": \"2026-10-20\",\n  \"purpose\": \"cost\",\n  \"tags\": [\n    {\n      \"id\": \"7c1e2a9b-4d3f-4e8a-9b1c-2d3e4f5a6b7c\",\n      \"name\": \"Painting\",\n      \"color\": \"#E53935\",\n      \"archived\": false,\n      \"createdAt\": \"2026-11-02T10:00:00.000Z\",\n      \"updatedAt\": \"2026-11-02T10:00:00.000Z\"\n    }\n  ],\n  \"vehicle\": {\n    \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n  },\n  \"party\": \"Ace Paints\",\n  \"note\": \"Bonnet and bumper\",\n  \"showroomId\": \"b0000000-0000-4000-8000-000000000001\",\n  \"recordedBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\n  \"createdAt\": \"2026-11-02T10:05:00.000Z\",\n  \"updatedAt\": \"2026-11-02T10:05:00.000Z\",\n  \"lead\": null\n}"
                 },
                 {
                   "id": "e9a196d4-baad-47c9-a07f-787f2e081292",
@@ -3899,7 +4388,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/finance/entries/{{financeEntryId}}",
-                "description": "**Story:** The admin fixes an entry or moves it to the right car, for example marking a payment as a purchase instalment.\n\nPATCH /finance/entries/:id — changes any of: `amount`, `entryDate`, `tagIds`, `vehicleId`, `purpose`, `party`, `note`, `showroomId`.\n\n**Auth:** Bearer, Admin only.\n\n- `vehicleId`: a car id links or moves the entry (takes that car's showroom); `null` unlinks it (keeps the showroom unless `showroomId` is sent).\n- Linking, moving or unlinking resets `purpose` to the default unless `purpose` is in the same request.\n- `tagIds` replaces the list; archived tags already on the entry may stay.\n- `showroomId` only for business entries.\n- `200` the entry. `404`; `422 INVALID_ENTRY_PURPOSE`, `ENTRY_SHOWROOM_FOLLOWS_VEHICLE`, `FINANCE_TAG_ARCHIVED`.\n\n- Needs `X-Finance-Session` from Finance › Vault › Unlock; without a live one → `423 FINANCE_LOCKED`.\n- Admin only (`403` otherwise). See docs/api.md#finance--tags-and-entries.",
+                "description": "**Story:** The admin fixes an entry or moves it to the right car, for example marking a payment as a purchase instalment.\n\nPATCH /finance/entries/:id — changes any of: `amount`, `entryDate`, `tagIds`, `vehicleId`, `purpose`, `party`, `note`, `showroomId`.\n\n**Auth:** Bearer, Admin only.\n\n- `vehicleId`: a car id links or moves the entry (takes that car's showroom); `null` unlinks it (keeps the showroom unless `showroomId` is sent).\n- Linking, moving or unlinking resets `purpose` to the default unless `purpose` is in the same request.\n- `tagIds` replaces the list; archived tags already on the entry may stay.\n- `showroomId` only for business entries.\n- `200` the entry. `404`; `422 INVALID_ENTRY_PURPOSE`, `ENTRY_SHOWROOM_FOLLOWS_VEHICLE`, `FINANCE_TAG_ARCHIVED`.\n\n- Needs `X-Finance-Session` from Finance › Vault › Unlock; without a live one → `423 FINANCE_LOCKED`.\n- Admin only (`403` otherwise). See docs/api.md#finance--tags-and-entries.\n- `leadId` (uuid or null; BE-77): puts a `sale`/`refund` entry on a lead. Sent alone it accepts any existing lead (deleted ones too) and is how unassigned payments get assigned; `null` unassigns. `keepLead: true` with a new `vehicleId` keeps the entry's lead and purpose on the new car.\n- A `PATCH` that keeps car, purpose and lead never re-checks the lead on a `sale`. A refund edit is re-checked against what the lead paid (`REFUND_ABOVE_PAID`).",
                 "body": {
                   "mode": "raw",
                   "raw": "{\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"purpose\": \"purchase\",\n  \"amount\": 200000\n}",
@@ -3946,7 +4435,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"id\": \"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d\",\n  \"kind\": \"expense\",\n  \"amount\": 200000,\n  \"entryDate\": \"2026-10-20\",\n  \"purpose\": \"purchase\",\n  \"tags\": [],\n  \"vehicle\": {\n    \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n  },\n  \"party\": null,\n  \"note\": null,\n  \"showroomId\": \"b0000000-0000-4000-8000-000000000001\",\n  \"recordedBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\n  \"createdAt\": \"2026-11-02T10:05:00.000Z\",\n  \"updatedAt\": \"2026-11-02T10:05:00.000Z\"\n}"
+                  "body": "{\n  \"id\": \"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d\",\n  \"kind\": \"expense\",\n  \"amount\": 200000,\n  \"entryDate\": \"2026-10-20\",\n  \"purpose\": \"purchase\",\n  \"tags\": [],\n  \"vehicle\": {\n    \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n  },\n  \"party\": null,\n  \"note\": null,\n  \"showroomId\": \"b0000000-0000-4000-8000-000000000001\",\n  \"recordedBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\",\n  \"createdAt\": \"2026-11-02T10:05:00.000Z\",\n  \"updatedAt\": \"2026-11-02T10:05:00.000Z\",\n  \"lead\": null\n}"
                 },
                 {
                   "id": "4b05b66f-f84a-4a2f-92ac-d2aa00bb02e5",
@@ -4059,7 +4548,7 @@
                   }
                 ],
                 "url": "{{baseUrl}}/finance/vehicles/{{vehicleId}}",
-                "description": "**Story:** The admin opens a car's money tab to see what it cost, what it sold for, the profit, and what is still owed.\n\nGET /finance/vehicles/:vehicleId — the car's deal, sale, quotes and computed numbers.\n\n**Auth:** Bearer, Admin only.\n\n- Path `vehicleId` (uuid).\n- `200` `{ vehicleId, vehicle: { id, label }, deal, sale, listedPrice, quotes, currentQuote, landingCost, costs, costBreakdown, paidToSeller, receivedFromBuyer, profit, owedToSeller, owedByBuyer, flags }`.\n- `landingCost` = purchase rate + cost entries; `profit` = finalised − landing cost (null until both known).\n- `owedToSeller` = purchase rate − purchase payments (negative = overpaid); `owedByBuyer` = finalised − sale payments.\n- `costBreakdown` groups cost entries by first tag; `tag: null` = untagged.\n- `404` unknown car.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money."
+                "description": "**Story:** The admin opens a car's money tab to see what it cost, what it sold for, the profit, and what is still owed.\n\nGET /finance/vehicles/:vehicleId — the car's deal, sale, quotes and computed numbers.\n\n**Auth:** Bearer, Admin only.\n\n- Path `vehicleId` (uuid).\n- `200` `{ vehicleId, vehicle: { id, label }, deal, sale, listedPrice, quotes, currentQuote, landingCost, costs, costBreakdown, paidToSeller, receivedFromBuyer, profit, owedToSeller, owedByBuyer, flags }`.\n- `landingCost` = purchase rate + cost entries; `profit` = finalised − landing cost (null until both known).\n- `owedToSeller` = purchase rate − purchase payments (negative = overpaid); `owedByBuyer` = finalised − sale payments.\n- `costBreakdown` groups cost entries by first tag; `tag: null` = untagged.\n- `404` unknown car.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money.\n- BE-77: `buyers` = one row per current buyer `{ lead: { id, name, phone }, paid, refunded, net }`; `receivedFromBuyer` = Σ net; `owedByBuyer` = finalised − the sale lead's net.\n- `refundsOwed` = former buyers' money still owed back `{ lead | null, paid, refunded, owed }` (`lead: null` = unassigned money from older entries)."
               },
               "response": [
                 {
@@ -4084,7 +4573,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"vehicleId\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n  \"deal\": {\n    \"purchaseRate\": 500000,\n    \"purchasedOn\": \"2026-10-01\",\n    \"ownerExpectedPrice\": 520000,\n    \"minimumSellingPrice\": 550000,\n    \"note\": \"Bought from Mr Rao\"\n  },\n  \"sale\": {\n    \"finalisedPrice\": 560000,\n    \"soldOn\": \"2026-10-25\",\n    \"soldBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\"\n  },\n  \"listedPrice\": 585000,\n  \"vehicle\": {\n    \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n  },\n  \"quotes\": [\n    {\n      \"id\": \"33333333-3333-4333-8333-000000000001\",\n      \"vehicleId\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n      \"amount\": 585000,\n      \"quotedOn\": \"2026-10-18\",\n      \"leadId\": \"4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e\",\n      \"quotedTo\": \"Anil Kumar\",\n      \"note\": null,\n      \"createdAt\": \"2026-10-18T09:00:00.000Z\",\n      \"lead\": {\n        \"id\": \"4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e\",\n        \"name\": \"Anil Kumar\",\n        \"phone\": \"+919876500001\"\n      }\n    }\n  ],\n  \"currentQuote\": {\n    \"id\": \"33333333-3333-4333-8333-000000000001\",\n    \"vehicleId\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"amount\": 585000,\n    \"quotedOn\": \"2026-10-18\",\n    \"leadId\": \"4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e\",\n    \"quotedTo\": \"Anil Kumar\",\n    \"note\": null,\n    \"createdAt\": \"2026-10-18T09:00:00.000Z\",\n    \"lead\": {\n      \"id\": \"4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e\",\n      \"name\": \"Anil Kumar\",\n      \"phone\": \"+919876500001\"\n    }\n  },\n  \"landingCost\": 545000,\n  \"costs\": 45000,\n  \"costBreakdown\": [\n    {\n      \"tag\": {\n        \"id\": \"7c1e2a9b-4d3f-4e8a-9b1c-2d3e4f5a6b7c\",\n        \"name\": \"Insurance\"\n      },\n      \"amount\": 15000,\n      \"count\": 1\n    },\n    {\n      \"tag\": null,\n      \"amount\": 5000,\n      \"count\": 1\n    }\n  ],\n  \"paidToSeller\": 500000,\n  \"receivedFromBuyer\": 560000,\n  \"profit\": 15000,\n  \"owedToSeller\": 0,\n  \"owedByBuyer\": 0,\n  \"flags\": {\n    \"purchaseRateMissing\": false,\n    \"saleRecorded\": true\n  }\n}"
+                  "body": "{\n  \"vehicleId\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n  \"deal\": {\n    \"purchaseRate\": 500000,\n    \"purchasedOn\": \"2026-10-01\",\n    \"ownerExpectedPrice\": 520000,\n    \"minimumSellingPrice\": 550000,\n    \"note\": \"Bought from Mr Rao\"\n  },\n  \"sale\": {\n    \"finalisedPrice\": 560000,\n    \"soldOn\": \"2026-10-25\",\n    \"soldBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\"\n  },\n  \"listedPrice\": 585000,\n  \"vehicle\": {\n    \"id\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"label\": \"Maruti Swift \\u00b7 KA01AB1234\"\n  },\n  \"quotes\": [\n    {\n      \"id\": \"33333333-3333-4333-8333-000000000001\",\n      \"vehicleId\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n      \"amount\": 585000,\n      \"quotedOn\": \"2026-10-18\",\n      \"leadId\": \"4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e\",\n      \"quotedTo\": \"Anil Kumar\",\n      \"note\": null,\n      \"createdAt\": \"2026-10-18T09:00:00.000Z\",\n      \"lead\": {\n        \"id\": \"4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e\",\n        \"name\": \"Anil Kumar\",\n        \"phone\": \"+919876500001\"\n      }\n    }\n  ],\n  \"currentQuote\": {\n    \"id\": \"33333333-3333-4333-8333-000000000001\",\n    \"vehicleId\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n    \"amount\": 585000,\n    \"quotedOn\": \"2026-10-18\",\n    \"leadId\": \"4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e\",\n    \"quotedTo\": \"Anil Kumar\",\n    \"note\": null,\n    \"createdAt\": \"2026-10-18T09:00:00.000Z\",\n    \"lead\": {\n      \"id\": \"4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e\",\n      \"name\": \"Anil Kumar\",\n      \"phone\": \"+919876500001\"\n    }\n  },\n  \"landingCost\": 545000,\n  \"costs\": 45000,\n  \"costBreakdown\": [\n    {\n      \"tag\": {\n        \"id\": \"7c1e2a9b-4d3f-4e8a-9b1c-2d3e4f5a6b7c\",\n        \"name\": \"Insurance\"\n      },\n      \"amount\": 15000,\n      \"count\": 1\n    },\n    {\n      \"tag\": null,\n      \"amount\": 5000,\n      \"count\": 1\n    }\n  ],\n  \"paidToSeller\": 500000,\n  \"receivedFromBuyer\": 560000,\n  \"profit\": 15000,\n  \"owedToSeller\": 0,\n  \"owedByBuyer\": 0,\n  \"flags\": {\n    \"purchaseRateMissing\": false,\n    \"saleRecorded\": true\n  },\n  \"buyers\": [\n    {\n      \"lead\": {\n        \"id\": \"5c0f6a52-1c52-4d2b-9a43-0e2f6a1b7c10\",\n        \"name\": \"Anil Kumar\",\n        \"phone\": \"+919876500001\"\n      },\n      \"paid\": 560000,\n      \"refunded\": 0,\n      \"net\": 560000\n    }\n  ],\n  \"refundsOwed\": [\n    {\n      \"lead\": {\n        \"id\": \"7d1e8b63-2d63-4e3c-8b54-1f3a7b2c8d21\",\n        \"name\": \"Bala\",\n        \"phone\": null\n      },\n      \"paid\": 50000,\n      \"refunded\": 0,\n      \"owed\": 50000\n    }\n  ]\n}"
                 },
                 {
                   "id": "c83693c9-af1b-448d-a3fd-21aa2789ac59",
@@ -4139,7 +4628,7 @@
                 "description": "**Story:** After agreeing a price with the seller, the admin records the purchase rate (and optionally the public asking price).\n\nPUT /finance/vehicles/:vehicleId — sets the deal fields. Never touches the sale.\n\n**Auth:** Bearer, Admin only.\n\n- `purchaseRate` (number, required): rupees agreed with the seller.\n- `purchasedOn` (YYYY-MM-DD), `ownerExpectedPrice`, `minimumSellingPrice` (rupees), `note` (≤ 1000): optional; omitted means cleared (full replace).\n- `listedPrice` (rupees or null): public asking price, plaintext, used by lead matching. Omit to keep, null to clear.\n- `200` `{ vehicleId, deal, sale, listedPrice }`. `404` unknown or deleted car; `422 VALIDATION_ERROR` / `INVALID_AMOUNT`.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"purchaseRate\": 500000,\n  \"purchasedOn\": \"2026-10-01\",\n  \"ownerExpectedPrice\": 520000,\n  \"minimumSellingPrice\": 550000,\n  \"note\": \"Bought from Mr Rao\",\n  \"listedPrice\": 585000\n}",
+                  "raw": "{\n  \"purchaseRate\": 500000,\n  \"purchasedOn\": \"2026-10-01\",\n  \"ownerExpectedPrice\": 520000,\n  \"minimumSellingPrice\": 550000,\n  \"note\": \"Bought from Mr Rao\",\n  \"listedPrice\": 585000,\n  \"sellerPayment\": {\n    \"amount\": 300000,\n    \"paidOn\": \"2026-11-21\"\n  },\n  \"keepOverpayment\": false\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4248,10 +4737,10 @@
                   }
                 ],
                 "url": "{{baseUrl}}/finance/vehicles/{{vehicleId}}/sale",
-                "description": "**Story:** When the deal with the buyer is final, the admin records the finalised price, usually right after converting the lead.\n\nPOST /finance/vehicles/:vehicleId/sale — records or replaces the sale.\n\n**Auth:** Bearer, Admin only.\n\n- `finalisedPrice` (rupees, required), `soldOn` (YYYY-MM-DD, required).\n- Doesn't change the car's status (leads do that); may be recorded before the deal.\n- `200` `{ vehicleId, deal, sale, listedPrice }`. `404` unknown or deleted car.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money.",
+                "description": "**Story:** When the deal with the buyer is final, the admin records the finalised price, usually right after converting the lead.\n\nPOST /finance/vehicles/:vehicleId/sale — records or replaces the sale.\n\n**Auth:** Bearer, Admin only.\n\n- `finalisedPrice` (rupees, required), `soldOn` (YYYY-MM-DD, required).\n- Doesn't change the car's status (leads do that); may be recorded before the deal.\n- `keepOverpayment` (boolean, optional, default false): save a price below what the buyer has already paid and keep the overpayment (the buyer is owed the difference). Without it, such a price is `422 SALE_PRICE_BELOW_RECEIVED` with `error.details { receivedFromBuyer, finalisedPrice }` and nothing changes.\n- `buyerPayment` (optional `{ amount, paidOn }`): money the buyer paid at the sale, saved in the same request as a `sale` income entry. Counts towards the price check; removed again if the sale fails.\n- `200` `{ vehicleId, deal, sale, listedPrice }`. `404` unknown or deleted car.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money.\n- BE-77: the price is checked against the sale lead's net (paid − refunded) + `buyerPayment`; other leads' money on the car never counts. `buyerPayment` is saved on the sale's lead.\n- `buyerPayments` (optional, `\"adjust\"`): cut the sale lead's earlier `sale` entries (newest first) until they and `buyerPayment` fit the price; no other lead's money is touched; undone if the sale fails.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"finalisedPrice\": 560000,\n  \"soldOn\": \"2026-10-25\"\n}",
+                  "raw": "{\n  \"finalisedPrice\": 560000,\n  \"soldOn\": \"2026-10-25\",\n  \"buyerPayment\": { \"amount\": 50000, \"paidOn\": \"2026-10-25\" }\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -4333,6 +4822,80 @@
                     }
                   ],
                   "body": "{\n  \"error\": {\n    \"code\": \"NOT_FOUND\",\n    \"message\": \"Vehicle not found for id 9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\"\n  }\n}"
+                },
+                {
+                  "id": "1fb5d7f6-938d-49c8-9c04-d3333bdc5371",
+                  "name": "422 — SALE_PRICE_BELOW_RECEIVED",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Finance-Session",
+                        "value": "{{financeSessionToken}}"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/finance/vehicles/{{vehicleId}}/sale",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"finalisedPrice\": 450000,\n  \"soldOn\": \"2026-10-25\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "Unprocessable Entity",
+                  "code": 422,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"error\": {\n    \"code\": \"SALE_PRICE_BELOW_RECEIVED\",\n    \"message\": \"The buyer has already paid more than this price: reduce their payments first, or keep the overpayment\",\n    \"details\": {\n      \"receivedFromBuyer\": 500000,\n      \"finalisedPrice\": 450000\n    }\n  }\n}"
+                },
+                {
+                  "id": "db2ab87f-f985-4dbf-8e6d-2103b28266e4",
+                  "name": "200 OK — keepOverpayment",
+                  "originalRequest": {
+                    "method": "POST",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      },
+                      {
+                        "key": "X-Finance-Session",
+                        "value": "{{financeSessionToken}}"
+                      }
+                    ],
+                    "url": "{{baseUrl}}/finance/vehicles/{{vehicleId}}/sale",
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"finalisedPrice\": 450000,\n  \"soldOn\": \"2026-10-25\",\n  \"keepOverpayment\": true\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"vehicleId\": \"9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f\",\n  \"deal\": {\n    \"purchaseRate\": 500000,\n    \"purchasedOn\": \"2026-10-01\",\n    \"ownerExpectedPrice\": 520000,\n    \"minimumSellingPrice\": 550000,\n    \"note\": \"Bought from Mr Rao\"\n  },\n  \"sale\": {\n    \"finalisedPrice\": 450000,\n    \"soldOn\": \"2026-10-25\",\n    \"soldBy\": \"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\"\n  },\n  \"listedPrice\": 585000\n}"
                 }
               ]
             },
@@ -4355,8 +4918,20 @@
                     "value": "{{financeSessionToken}}"
                   }
                 ],
-                "url": "{{baseUrl}}/finance/vehicles/{{vehicleId}}/sale",
-                "description": "**Story:** The admin recorded a sale on the wrong car and removes it.\n\nDELETE /finance/vehicles/:vehicleId/sale — removes the recorded sale; the car shows up in Awaiting Sale Price again if it is sold.\n\n**Auth:** Bearer, Admin only.\n\n- Path `vehicleId` (uuid).\n- Always `204` (idempotent).\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money."
+                "url": {
+                  "raw": "{{baseUrl}}/finance/vehicles/{{vehicleId}}/sale?withBuyerPayments=true",
+                  "host": ["{{baseUrl}}"],
+                  "path": ["finance", "vehicles", "{{vehicleId}}", "sale"],
+                  "query": [
+                    {
+                      "key": "withBuyerPayments",
+                      "value": "true",
+                      "description": "Also delete the sold lead's buyer payments",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "**Story:** The admin recorded a sale on the wrong car and removes it.\n\nDELETE /finance/vehicles/:vehicleId/sale — removes the recorded sale; the car shows up in Awaiting Sale Price again if it is sold.\n\n**Auth:** Bearer, Admin only.\n\n- Path `vehicleId` (uuid).\n- Always `204` (idempotent).\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money.\n- Query `withBuyerPayments=true` (optional, BE-77): first deletes the sold lead's `sale` and `refund` entries (plus the car's unassigned ones). Other leads' payments and refunds stay. Without it every payment and refund stays and the sold lead stays the current buyer."
               },
               "response": [
                 {
@@ -4370,7 +4945,19 @@
                         "value": "{{financeSessionToken}}"
                       }
                     ],
-                    "url": "{{baseUrl}}/finance/vehicles/{{vehicleId}}/sale"
+                    "url": {
+                      "raw": "{{baseUrl}}/finance/vehicles/{{vehicleId}}/sale?withBuyerPayments=true",
+                      "host": ["{{baseUrl}}"],
+                      "path": ["finance", "vehicles", "{{vehicleId}}", "sale"],
+                      "query": [
+                        {
+                          "key": "withBuyerPayments",
+                          "value": "true",
+                          "description": "Also delete the sold lead's buyer payments",
+                          "disabled": true
+                        }
+                      ]
+                    }
                   },
                   "status": "No Content",
                   "code": 204,
@@ -4645,7 +5232,7 @@
                     }
                   ]
                 },
-                "description": "**Story:** The car list shows purchase rate, landing cost and profit columns next to each car.\n\nGET /finance/vehicles?vehicleIds=… — summaries for up to 100 cars, in the order asked.\n\n**Auth:** Bearer, Admin only.\n\n- Query `vehicleIds` (required): comma-separated car ids, at most 100.\n- `200` array of `{ vehicleId, purchaseRate, landingCost, currentQuote, finalisedPrice, profit, owedToSeller, owedByBuyer }`; cars with no finance data come back with zeros and nulls.\n- `422 VALIDATION_ERROR` missing or too many ids.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money."
+                "description": "**Story:** The car list shows purchase rate, landing cost and profit columns next to each car.\n\nGET /finance/vehicles?vehicleIds=… — summaries for up to 100 cars, in the order asked.\n\n**Auth:** Bearer, Admin only.\n\n- Query `vehicleIds` (required): comma-separated car ids, at most 100.\n- `200` array of `{ vehicleId, purchaseRate, landingCost, currentQuote, finalisedPrice, profit, owedToSeller, owedByBuyer }`; cars with no finance data come back with zeros and nulls.\n- `422 VALIDATION_ERROR` missing or too many ids.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees. See docs/api.md#finance--car-money.\n- Figures follow the same current-buyer rules as Get Car Money (BE-77), so `owedByBuyer` agrees with it."
               },
               "response": [
                 {
@@ -4848,7 +5435,7 @@
                     }
                   ]
                 },
-                "description": "**Story:** The owner checks whether the business made money this month, and what drove it.\n\nGET /finance/reports/pnl — profit & loss per period.\n\n**Auth:** Bearer, Admin only.\n\n- `from`, `to` (YYYY-MM-DD, required); `period` = day | week | month (default) | year; `showroomId` optional. day/week ≤ 366 days, month/year ≤ 5 years.\n- Buckets (every period, even empty): `sales, costOfSales, grossProfit, laterCarCosts, otherIncome, businessExpenses, netProfit, carsSold, carsMissingPurchaseRate, uncountedSales`, plus `totals`.\n- A sold car without a purchase rate has unknown profit: it counts in `carsSold` / `carsMissingPurchaseRate` but stays out of sales, cost of sales and profit (with its later costs); its price is in `uncountedSales`.\n- A car counts on its sale date with its purchase rate and the costs up to that date; later costs, other income and business expenses count on their own dates. Payments to sellers / from buyers and unsold cars' costs are not in P&L.\n- `422 DATE_RANGE_TOO_LONG` / `INVALID_DATE_RANGE`.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. `truncated: true` means over 5,000 entries were involved.\n- See docs/api.md#finance--reports."
+                "description": "**Story:** The owner checks whether the business made money this month, and what drove it.\n\nGET /finance/reports/pnl — profit & loss per period.\n\n**Auth:** Bearer, Admin only.\n\n- `from`, `to` (YYYY-MM-DD, required); `period` = day | week | month (default) | year; `showroomId` optional. day/week ≤ 366 days, month/year ≤ 5 years.\n- Buckets (every period, even empty): `sales, costOfSales, grossProfit, laterCarCosts, otherIncome, businessExpenses, netProfit, carsSold, carsMissingPurchaseRate, uncountedSales`, plus `totals`.\n- A sold car without a purchase rate has unknown profit: it counts in `carsSold` / `carsMissingPurchaseRate` but stays out of sales, cost of sales and profit (with its later costs); its price is in `uncountedSales`.\n- A car counts on its sale date with its purchase rate and the costs up to that date; later costs, other income and business expenses count on their own dates. Payments to sellers / from buyers and unsold cars' costs are not in P&L.\n- `422 DATE_RANGE_TOO_LONG` / `INVALID_DATE_RANGE`.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. Totals cover every entry; `truncated` is always false (kept for older clients).\n- See docs/api.md#finance--reports."
               },
               "response": [
                 {
@@ -5005,7 +5592,7 @@
                     }
                   ]
                 },
-                "description": "**Story:** The owner sees how much money actually came in and went out, and where it went.\n\nGET /finance/reports/cash-flow — every entry on its own date.\n\n**Auth:** Bearer, Admin only.\n\n- Same query as Profit & Loss.\n- Buckets: `in, out, net, cumulative` (running net), with splits `inFromBuyers, inOther, outToSellers, outCarCosts, outBusiness`; plus `totals`.\n- Includes payments to sellers and from buyers.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. `truncated: true` means over 5,000 entries were involved.\n- See docs/api.md#finance--reports."
+                "description": "**Story:** The owner sees how much money actually came in and went out, and where it went.\n\nGET /finance/reports/cash-flow — every entry on its own date.\n\n**Auth:** Bearer, Admin only.\n\n- Same query as Profit & Loss.\n- Buckets: `in, out, net, cumulative` (running net), with splits `inFromBuyers, inOther, outToSellers, outCarCosts, outBusiness`; plus `totals`.\n- Includes payments to sellers and from buyers.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. Totals cover every entry; `truncated` is always false (kept for older clients).\n- See docs/api.md#finance--reports.\n- BE-77: `outRefundsToBuyers` = `refund` expenses (money paid back to buyers); it is part of `out`."
               },
               "response": [
                 {
@@ -5057,7 +5644,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"period\": \"month\",\n  \"from\": \"2026-09-01\",\n  \"to\": \"2026-11-30\",\n  \"buckets\": [\n    {\n      \"start\": \"2026-09-01\",\n      \"end\": \"2026-09-30\",\n      \"label\": \"2026-09\",\n      \"in\": 0,\n      \"out\": 200000,\n      \"net\": -200000,\n      \"inFromBuyers\": 0,\n      \"inOther\": 0,\n      \"outToSellers\": 200000,\n      \"outCarCosts\": 0,\n      \"outBusiness\": 0,\n      \"cumulative\": -200000\n    },\n    {\n      \"start\": \"2026-10-01\",\n      \"end\": \"2026-10-31\",\n      \"label\": \"2026-10\",\n      \"in\": 560000,\n      \"out\": 638000,\n      \"net\": -78000,\n      \"inFromBuyers\": 560000,\n      \"inOther\": 0,\n      \"outToSellers\": 500000,\n      \"outCarCosts\": 53000,\n      \"outBusiness\": 85000,\n      \"cumulative\": -278000\n    },\n    {\n      \"start\": \"2026-11-01\",\n      \"end\": \"2026-11-30\",\n      \"label\": \"2026-11\",\n      \"in\": 0,\n      \"out\": 87000,\n      \"net\": -87000,\n      \"inFromBuyers\": 0,\n      \"inOther\": 0,\n      \"outToSellers\": 0,\n      \"outCarCosts\": 2000,\n      \"outBusiness\": 85000,\n      \"cumulative\": -365000\n    }\n  ],\n  \"totals\": {\n    \"in\": 560000,\n    \"out\": 925000,\n    \"net\": -365000,\n    \"inFromBuyers\": 560000,\n    \"inOther\": 0,\n    \"outToSellers\": 700000,\n    \"outCarCosts\": 55000,\n    \"outBusiness\": 170000\n  },\n  \"truncated\": false\n}"
+                  "body": "{\n  \"period\": \"month\",\n  \"from\": \"2026-09-01\",\n  \"to\": \"2026-11-30\",\n  \"buckets\": [\n    {\n      \"start\": \"2026-09-01\",\n      \"end\": \"2026-09-30\",\n      \"label\": \"2026-09\",\n      \"in\": 0,\n      \"out\": 200000,\n      \"net\": -200000,\n      \"inFromBuyers\": 0,\n      \"inOther\": 0,\n      \"outToSellers\": 200000,\n      \"outCarCosts\": 0,\n      \"outBusiness\": 0,\n      \"cumulative\": -200000,\n      \"outRefundsToBuyers\": 0\n    },\n    {\n      \"start\": \"2026-10-01\",\n      \"end\": \"2026-10-31\",\n      \"label\": \"2026-10\",\n      \"in\": 560000,\n      \"out\": 638000,\n      \"net\": -78000,\n      \"inFromBuyers\": 560000,\n      \"inOther\": 0,\n      \"outToSellers\": 500000,\n      \"outCarCosts\": 53000,\n      \"outBusiness\": 85000,\n      \"cumulative\": -278000,\n      \"outRefundsToBuyers\": 0\n    },\n    {\n      \"start\": \"2026-11-01\",\n      \"end\": \"2026-11-30\",\n      \"label\": \"2026-11\",\n      \"in\": 0,\n      \"out\": 87000,\n      \"net\": -87000,\n      \"inFromBuyers\": 0,\n      \"inOther\": 0,\n      \"outToSellers\": 0,\n      \"outCarCosts\": 2000,\n      \"outBusiness\": 85000,\n      \"cumulative\": -365000,\n      \"outRefundsToBuyers\": 0\n    }\n  ],\n  \"totals\": {\n    \"in\": 560000,\n    \"out\": 925000,\n    \"net\": -365000,\n    \"inFromBuyers\": 560000,\n    \"inOther\": 0,\n    \"outToSellers\": 700000,\n    \"outCarCosts\": 55000,\n    \"outBusiness\": 170000,\n    \"outRefundsToBuyers\": 0\n  },\n  \"truncated\": false\n}"
                 },
                 {
                   "id": "594c86f8-a44d-4651-9339-6804e85c8294",
@@ -5163,7 +5750,7 @@
                     }
                   ]
                 },
-                "description": "**Story:** The owner sees which cars made the most money, and which lost money.\n\nGET /finance/reports/vehicle-profit — cars sold in the range.\n\n**Auth:** Bearer, Admin only.\n\n- `from`, `to` (required, ≤ 5 years); `sort` = profit (biggest first, default) | -profit | date (newest first) | -date; `showroomId` optional.\n- `items`: `{ vehicle, soldOn, purchaseRate, costs, landingCost, finalisedPrice, profit }` (profit null without a purchase rate); `totals`: `{ cars, sales, landingCost, profit, carsMissingPurchaseRate, uncountedSales }`; the money totals cover only cars with a purchase rate.\n- Car profit counts every cost on the car, also ones paid after the sale.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. `truncated: true` means over 5,000 entries were involved.\n- See docs/api.md#finance--reports."
+                "description": "**Story:** The owner sees which cars made the most money, and which lost money.\n\nGET /finance/reports/vehicle-profit — cars sold in the range.\n\n**Auth:** Bearer, Admin only.\n\n- `from`, `to` (required, ≤ 5 years); `sort` = profit (biggest first, default) | -profit | date (newest first) | -date; `showroomId` optional.\n- `items`: `{ vehicle, soldOn, purchaseRate, costs, landingCost, finalisedPrice, profit }` (profit null without a purchase rate); `totals`: `{ cars, sales, landingCost, profit, carsMissingPurchaseRate, uncountedSales }`; the money totals cover only cars with a purchase rate.\n- Car profit counts every cost on the car, also ones paid after the sale.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. Totals cover every entry; `truncated` is always false (kept for older clients).\n- See docs/api.md#finance--reports."
               },
               "response": [
                 {
@@ -5281,7 +5868,7 @@
                     "type": "text/javascript",
                     "exec": [
                       "pm.test('200 OK', () => pm.response.to.have.status(200));",
-                      "pm.test('has report fields', () => pm.expect(pm.response.json()).to.include.keys('items', 'totals', 'truncated'));"
+                      "pm.test('has report fields', () => pm.expect(pm.response.json()).to.include.keys('items', 'refundsOwed', 'totals', 'truncated'));"
                     ]
                   }
                 }
@@ -5307,7 +5894,7 @@
                     }
                   ]
                 },
-                "description": "**Story:** The owner checks which sellers still need paying and which buyers still owe money.\n\nGET /finance/reports/dues — cars where something is still owed.\n\n**Auth:** Bearer, Admin only.\n\n- `showroomId` optional.\n- `items`: `{ vehicle, purchaseRate, paidToSeller, owedToSeller, finalisedPrice, receivedFromBuyer, owedByBuyer }`, largest first; negative = overpaid.\n- `totals`: `{ owedToSellers, owedByBuyers }` count only what is still owed.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. `truncated: true` means over 5,000 entries were involved.\n- See docs/api.md#finance--reports."
+                "description": "**Story:** The owner checks which sellers still need paying and which buyers still owe money.\n\nGET /finance/reports/dues — cars where something is still owed.\n\n**Auth:** Bearer, Admin only.\n\n- `showroomId` optional.\n- `items`: `{ vehicle, purchaseRate, paidToSeller, owedToSeller, finalisedPrice, receivedFromBuyer, owedByBuyer }`, largest first; negative = overpaid.\n- `totals`: `{ owedToSellers, owedByBuyers }` count only what is still owed.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. Totals cover every entry; `truncated` is always false (kept for older clients).\n- See docs/api.md#finance--reports.\n- BE-77 `refundsOwed`: `{ vehicle: { id, label }, lead: { id, name, phone } | null, paid, refunded, owed }`, largest first, independent of `items` (a car whose only due is a refund appears here only). `totals.owedBackToBuyers` = Σ positive `owed`."
               },
               "response": [
                 {
@@ -5344,7 +5931,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"items\": [\n    {\n      \"vehicle\": {\n        \"id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n        \"label\": \"Hyundai Creta \\u00b7 KA05CD5678\"\n      },\n      \"purchaseRate\": 400000,\n      \"paidToSeller\": 200000,\n      \"owedToSeller\": 200000,\n      \"finalisedPrice\": null,\n      \"receivedFromBuyer\": 0,\n      \"owedByBuyer\": null\n    }\n  ],\n  \"totals\": {\n    \"owedToSellers\": 200000,\n    \"owedByBuyers\": 0\n  },\n  \"truncated\": false\n}"
+                  "body": "{\n  \"items\": [\n    {\n      \"vehicle\": {\n        \"id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n        \"label\": \"Hyundai Creta \\u00b7 KA05CD5678\"\n      },\n      \"purchaseRate\": 400000,\n      \"paidToSeller\": 200000,\n      \"owedToSeller\": 200000,\n      \"finalisedPrice\": null,\n      \"receivedFromBuyer\": 0,\n      \"owedByBuyer\": null\n    }\n  ],\n  \"totals\": {\n    \"owedToSellers\": 200000,\n    \"owedByBuyers\": 0,\n    \"owedBackToBuyers\": 50000\n  },\n  \"truncated\": false,\n  \"refundsOwed\": [\n    {\n      \"vehicle\": {\n        \"id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n        \"label\": \"Hyundai Creta \\u00b7 KA05CD5678\"\n      },\n      \"lead\": {\n        \"id\": \"5c0f6a52-1c52-4d2b-9a43-0e2f6a1b7c10\",\n        \"name\": \"Anil Kumar\",\n        \"phone\": \"+919876500001\"\n      },\n      \"paid\": 50000,\n      \"refunded\": 0,\n      \"owed\": 50000\n    }\n  ]\n}"
                 },
                 {
                   "id": "0eb50143-70f1-4274-bfe7-a8c1dd542d8a",
@@ -5419,7 +6006,7 @@
                     }
                   ]
                 },
-                "description": "**Story:** The owner sees how much money is tied up in cars that haven't sold yet.\n\nGET /finance/reports/stock — cars with money in them, no recorded sale, status other than sold.\n\n**Auth:** Bearer, Admin only.\n\n- `showroomId` optional.\n- `items`: `{ vehicle, status, purchaseRate, costs, landingCost, currentQuote, listedPrice }`, biggest first. Dropped cars stay listed until dealt with.\n- `totals`: `{ cars, moneyInStock }`.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. `truncated: true` means over 5,000 entries were involved.\n- See docs/api.md#finance--reports."
+                "description": "**Story:** The owner sees the cash they have actually paid out on cars that haven't sold yet.\n\nGET /finance/reports/stock — cars with money in them, no recorded sale, status other than sold.\n\n**Auth:** Bearer, Admin only.\n\n- `showroomId` optional.\n- `items`: `{ vehicle, status, saleModel, purchaseRate, commissionPercent, costs, landingCost, paidToSeller, moneyInStock, currentQuote, listedPrice }`, biggest `moneyInStock` first. Dropped cars stay listed until dealt with.\n- `moneyInStock` = cash actually paid: `paidToSeller` (purchase entries, incl. a commission car's advance) + `costs`. The agreed `purchaseRate` and `landingCost` are shown apart and are not part of it. A car with an agreed rate and nothing paid is listed with 0.\n- `totals`: `{ cars, moneyInStock }`; `moneyInStock` is the sum of the rows and equals `/finance/summary`.\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. Totals cover every entry; `truncated` is always false (kept for older clients).\n- See docs/api.md#finance--reports."
               },
               "response": [
                 {
@@ -5456,7 +6043,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"items\": [\n    {\n      \"vehicle\": {\n        \"id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n        \"label\": \"Hyundai Creta \\u00b7 KA05CD5678\"\n      },\n      \"status\": \"open\",\n      \"purchaseRate\": 400000,\n      \"costs\": 8000,\n      \"landingCost\": 408000,\n      \"currentQuote\": null,\n      \"listedPrice\": 430000\n    }\n  ],\n  \"totals\": {\n    \"cars\": 1,\n    \"moneyInStock\": 408000\n  },\n  \"truncated\": false\n}"
+                  "body": "{\n  \"items\": [\n    {\n      \"vehicle\": {\n        \"id\": \"1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d\",\n        \"label\": \"Hyundai Creta \\u00b7 KA05CD5678\"\n      },\n      \"status\": \"open\",\n      \"purchaseRate\": 400000,\n      \"costs\": 8000,\n      \"landingCost\": 408000,\n      \"paidToSeller\": 200000,\n      \"moneyInStock\": 208000,\n      \"currentQuote\": null,\n      \"listedPrice\": 430000\n    }\n  ],\n  \"totals\": {\n    \"cars\": 1,\n    \"moneyInStock\": 208000\n  },\n  \"truncated\": false\n}"
                 },
                 {
                   "id": "a4731b5a-ecfb-4ff7-b3aa-2b6f07356e0c",
@@ -5531,7 +6118,7 @@
                     }
                   ]
                 },
-                "description": "**Story:** When finance is unlocked, the dashboard shows this month's money at a glance.\n\nGET /finance/summary — dashboard money tiles.\n\n**Auth:** Bearer, Admin only.\n\n- `showroomId` optional.\n- `thisMonth` (month to date, today in the business timezone) and `lastMonth` (same span of the previous month): `{ from, to, sales, netProfit, businessExpenses, cashIn, cashOut, carsMissingPurchaseRate, uncountedSales }`.\n- Plus `moneyInStock`, `owedToSellers`, `owedByBuyers`, `awaitingSalePrice` (sold cars without a recorded price).\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. `truncated: true` means over 5,000 entries were involved.\n- See docs/api.md#finance--reports."
+                "description": "**Story:** When finance is unlocked, the dashboard shows this month's money at a glance.\n\nGET /finance/summary — dashboard money tiles.\n\n**Auth:** Bearer, Admin only.\n\n- `showroomId` optional.\n- `thisMonth` (month to date, today in the business timezone) and `lastMonth` (same span of the previous month): `{ from, to, sales, netProfit, businessExpenses, cashIn, cashOut, carsMissingPurchaseRate, uncountedSales }`.\n- Plus `moneyInStock` (cash paid out on unsold cars: seller payments + costs, same as the Stock report total), `owedToSellers`, `owedByBuyers`, `awaitingSalePrice` (sold cars without a recorded price).\n\n- Needs `X-Finance-Session`; without a live one → `423 FINANCE_LOCKED`. Admin only (`403` otherwise).\n- Amounts are rupees; profits can be negative. Totals cover every entry; `truncated` is always false (kept for older clients).\n- See docs/api.md#finance--reports.\n- BE-77: `owedBackToBuyers` = Dues `totals.owedBackToBuyers`."
               },
               "response": [
                 {
@@ -5568,7 +6155,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"thisMonth\": {\n    \"from\": \"2026-11-01\",\n    \"to\": \"2026-11-03\",\n    \"sales\": 0,\n    \"netProfit\": -87000,\n    \"businessExpenses\": 85000,\n    \"cashIn\": 0,\n    \"cashOut\": 87000,\n    \"carsMissingPurchaseRate\": 0,\n    \"uncountedSales\": 0\n  },\n  \"lastMonth\": {\n    \"from\": \"2026-10-01\",\n    \"to\": \"2026-10-03\",\n    \"sales\": 0,\n    \"netProfit\": -85000,\n    \"businessExpenses\": 85000,\n    \"cashIn\": 0,\n    \"cashOut\": 85000,\n    \"carsMissingPurchaseRate\": 0,\n    \"uncountedSales\": 0\n  },\n  \"moneyInStock\": 408000,\n  \"owedToSellers\": 200000,\n  \"owedByBuyers\": 0,\n  \"awaitingSalePrice\": 0,\n  \"truncated\": false\n}"
+                  "body": "{\n  \"thisMonth\": {\n    \"from\": \"2026-11-01\",\n    \"to\": \"2026-11-03\",\n    \"sales\": 0,\n    \"netProfit\": -87000,\n    \"businessExpenses\": 85000,\n    \"cashIn\": 0,\n    \"cashOut\": 87000,\n    \"carsMissingPurchaseRate\": 0,\n    \"uncountedSales\": 0\n  },\n  \"lastMonth\": {\n    \"from\": \"2026-10-01\",\n    \"to\": \"2026-10-03\",\n    \"sales\": 0,\n    \"netProfit\": -85000,\n    \"businessExpenses\": 85000,\n    \"cashIn\": 0,\n    \"cashOut\": 85000,\n    \"carsMissingPurchaseRate\": 0,\n    \"uncountedSales\": 0\n  },\n  \"moneyInStock\": 208000,\n  \"owedToSellers\": 200000,\n  \"owedByBuyers\": 0,\n  \"awaitingSalePrice\": 0,\n  \"truncated\": false,\n  \"owedBackToBuyers\": 0\n}"
                 },
                 {
                   "id": "a5e33b76-5be8-40bf-969f-c0b696d48f2f",

@@ -13,7 +13,7 @@ import { FinanceEntry } from '../domain/finance-entry.entity';
 import { Money } from '../domain/money.value-object';
 import { ReportPeriod } from '../domain/report-period.value-object';
 import { calculateVehicleMoney } from '../domain/vehicle-money';
-import { bought, CRETA, onCommission, SHOWROOM_A, SWIFT } from './fakes';
+import { bought, CRETA, onCommission, SHOWROOM_A, SOLD_NO_LEAD, SWIFT } from './fakes';
 
 const d = (value: string): CalendarDate => CalendarDate.create(value);
 
@@ -182,6 +182,7 @@ describe('buildProfitAndLoss', () => {
       sales: new Map([[SWIFT as string, { soldOn: '2026-10-25', countsLaterCosts: true }]]),
     });
     const carProfit = calculateVehicleMoney({
+      buyers: SOLD_NO_LEAD,
       saleModel: car.sold.saleModel,
       terms: car.sold.terms,
       finalisedPrice: car.sold.finalisedPrice,
@@ -213,6 +214,8 @@ describe('buildProfitAndLoss with a commission car', () => {
     const [oct, nov] = pnl.buckets;
 
     expect(rupees(oct?.commissions ?? 0)).toBe(28000); // 5% of 560000
+    // The owner's car's price is information only: not in sales.
+    expect(rupees(oct?.commissionSalesValue ?? 0)).toBe(560000);
     expect(oct).toMatchObject({
       sales: 0,
       costOfSales: 0,
@@ -235,6 +238,7 @@ describe('buildProfitAndLoss with a commission car', () => {
 
     expect(pnl.totals).toMatchObject({
       commissions: 0,
+      commissionSalesValue: 0,
       grossProfit: 0,
       carsMissingPurchaseRate: 1,
       uncountedSales: 56_000_000,

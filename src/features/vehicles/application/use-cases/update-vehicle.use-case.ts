@@ -14,6 +14,7 @@ import { RegistrationNumber } from '../../domain/registration-number.value-objec
 import { Transmission } from '../../../../domain/shared/transmission.value-object';
 import { parseLoanStatus, parseRcStatus, parseServiceHistory } from '../../domain/vehicle-details';
 import type { IVehicleRepository } from '../../domain/vehicle.repository';
+import { AcquisitionType } from '../../domain/acquisition-type.value-object';
 import { VehicleYear } from '../../domain/vehicle-year.value-object';
 
 export class UpdateVehicleUseCase {
@@ -31,6 +32,16 @@ export class UpdateVehicleUseCase {
       throw new NotFoundError(`Vehicle not found for id ${command.vehicleId}`);
     }
 
+    const acquisitionType =
+      command.acquisitionType === undefined
+        ? undefined
+        : AcquisitionType.create(command.acquisitionType);
+    // Acquisition type decides the sale model finance reads (purchase rate vs
+    // commission), so only an admin may change it. Resending the current value is fine.
+    if (acquisitionType !== undefined && acquisitionType.value !== vehicle.acquisitionType.value) {
+      this.policy.requireAdmin(ctx, "Only an admin can change a vehicle's acquisition type");
+    }
+
     vehicle.updateDetails({
       year: VehicleYear.create(command.year),
       registrationNumber: RegistrationNumber.create(command.registrationNumber),
@@ -43,12 +54,14 @@ export class UpdateVehicleUseCase {
         command.insuranceValidUntil === null
           ? null
           : CalendarDate.create(command.insuranceValidUntil),
+      insuranceNil: command.insuranceNil,
       rcStatus: parseRcStatus(command.rcStatus),
       serviceHistory: parseServiceHistory(command.serviceHistory),
       accidentHistory: command.accidentHistory,
       loanStatus: parseLoanStatus(command.loanStatus),
       location: command.location,
       description: command.description,
+      acquisitionType,
       updatedAt: this.clock.now(),
     });
 

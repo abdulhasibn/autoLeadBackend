@@ -5,6 +5,7 @@ import type { UpdateFinanceEntryUseCase } from '../../application/use-cases/upda
 import { readFinanceSessionToken } from '../finance-session-token';
 import {
   financeEntryIdParamSchema,
+  toDealTermsInput,
   updateFinanceEntryBodySchema,
 } from '../schemas/finance-entry.schemas';
 
@@ -26,9 +27,13 @@ export class UpdateFinanceEntryController {
             ...(b.tagIds === undefined ? {} : { tagIds: b.tagIds }),
             ...(b.vehicleId === undefined ? {} : { vehicleId: b.vehicleId }),
             ...(b.purpose === undefined ? {} : { purpose: b.purpose }),
+            ...(b.leadId === undefined ? {} : { leadId: b.leadId }),
+            ...(b.keepLead === undefined ? {} : { keepLead: b.keepLead }),
             ...(b.party === undefined ? {} : { party: b.party }),
             ...(b.note === undefined ? {} : { note: b.note }),
             ...(b.showroomId === undefined ? {} : { showroomId: b.showroomId }),
+            ...(b.deal === undefined ? {} : { deal: toDealTermsInput(b.deal) }),
+            ...(b.keepOverpayment === undefined ? {} : { keepOverpayment: b.keepOverpayment }),
           },
           ctx,
         );

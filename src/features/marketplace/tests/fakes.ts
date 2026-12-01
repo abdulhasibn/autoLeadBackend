@@ -7,9 +7,20 @@ import type { IPublicMediaSigner } from '../domain/public-media-signer.port';
 import type {
   IPublicVehicleQueries,
   PublicVehicleCriteria,
+  PublicVehicleListing,
   PublicVehiclePhoto,
   PublicVehicleReadModel,
+  PublicVehicleWithPhotos,
 } from '../domain/public-vehicle.queries';
+import type {
+  IPublicCatalogQueries,
+  PublicVariantReadModel,
+} from '../domain/public-catalog.queries';
+import type {
+  IPreferenceIntake,
+  PreferenceIntakeInput,
+  PreferenceIntakeResult,
+} from '../domain/preference-intake.port';
 import type {
   ITestDriveIntake,
   IVehicleLinkSync,
@@ -55,6 +66,13 @@ export function publicVehicle(
     colour: 'White',
     description: 'One owner, full service history',
     listedPrice: 1450000,
+    status: 'available',
+    soldOn: null,
+    insuranceValidUntil: '2027-03-31',
+    insuranceNil: false,
+    rcStatus: 'clear',
+    serviceHistory: 'full',
+    accidentHistory: false,
     ...overrides,
   };
 }
@@ -65,44 +83,42 @@ export class FakePublicVehicleQueries implements IPublicVehicleQueries {
     private readonly media: Record<string, PublicVehiclePhoto[]> = {},
   ) {}
 
+  /** Supabase calls each test made; every call is a network round trip in production. */
+  readonly calls: string[] = [];
+
   async list(
     _criteria: PublicVehicleCriteria,
     page: Pagination,
-  ): Promise<Page<PublicVehicleReadModel>> {
+  ): Promise<Page<PublicVehicleListing>> {
+    this.calls.push('list');
     return toPage(
-      this.vehicles.slice(page.offset, page.offset + page.limit),
+      this.vehicles.slice(page.offset, page.offset + page.limit).map((vehicle) => {
+        const photos = this.media[vehicle.id] ?? [];
+        const cover = photos.find((photo) => photo.category === 'front') ?? photos[0];
+        return { vehicle, coverPath: cover?.storagePath ?? null };
+      }),
       this.vehicles.length,
       page,
     );
   }
 
-  async get(id: string): Promise<PublicVehicleReadModel | null> {
-    return this.vehicles.find((vehicle) => vehicle.id === id) ?? null;
+  async get(id: string): Promise<PublicVehicleWithPhotos | null> {
+    this.calls.push('get');
+    const vehicle = this.vehicles.find((candidate) => candidate.id === id);
+    return vehicle === undefined ? null : { vehicle, photos: this.media[id] ?? [] };
   }
 
   async listAll(): Promise<readonly PublicVehicleReadModel[]> {
+    this.calls.push('listAll');
     return this.vehicles;
-  }
-
-  async coverPaths(vehicleIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
-    const covers = new Map<string, string>();
-    for (const id of vehicleIds) {
-      const photos = this.media[id] ?? [];
-      const cover = photos.find((photo) => photo.category === 'front') ?? photos[0];
-      if (cover !== undefined) {
-        covers.set(id, cover.storagePath);
-      }
-    }
-    return covers;
-  }
-
-  async photos(vehicleId: string): Promise<readonly PublicVehiclePhoto[]> {
-    return this.media[vehicleId] ?? [];
   }
 }
 
 export class FakeSigner implements IPublicMediaSigner {
+  readonly calls: (readonly string[])[] = [];
+
   async sign(storagePaths: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    this.calls.push(storagePaths);
     return new Map(storagePaths.map((path) => [path, `https://signed.test/${path}`]));
   }
 }
@@ -123,6 +139,33 @@ export class FakeTestDriveIntake implements ITestDriveIntake {
       outcome: 'created',
       vehicleAvailable: true,
       linkedVehicleId: input.vehicleId as VehicleId,
+      showroom: {
+        name: 'Wheels Experts',
+        address: '100 Feet Road',
+        city: 'Bengaluru',
+        phone: '+918888000000',
+        openingHours: null,
+        googleMapsUrl: null,
+      },
+      ...this.result,
+    };
+  }
+}
+
+export class FakePreferenceIntake implements IPreferenceIntake {
+  readonly submitted: PreferenceIntakeInput[] = [];
+  rateLimited = false;
+
+  constructor(private readonly result: Partial<PreferenceIntakeResult> = {}) {}
+
+  async submit(input: PreferenceIntakeInput): Promise<PreferenceIntakeResult> {
+    if (this.rateLimited) {
+      throw new PublicRateLimitedError();
+    }
+    this.submitted.push(input);
+    return {
+      leadId: 'lead-1',
+      outcome: 'created',
       showroom: {
         name: 'Wheels Experts',
         address: '100 Feet Road',
@@ -164,5 +207,24 @@ export class FakeTouchClassifier implements ITouchClassifier {
       };
     }
     return { channel: 'direct', referrerHost: null };
+  }
+}
+
+export class FakePublicCatalogQueries implements IPublicCatalogQueries {
+  readonly requested: string[] = [];
+  constructor(private readonly variants: readonly PublicVariantReadModel[] = []) {}
+
+  async listMakes() {
+    return [{ id: 'make-1', name: 'Maruti Suzuki' }];
+  }
+
+  async listModels(makeId: string) {
+    this.requested.push(makeId);
+    return [{ id: 'model-1', name: 'Swift' }];
+  }
+
+  async listVariants(modelId: string) {
+    this.requested.push(modelId);
+    return this.variants;
   }
 }

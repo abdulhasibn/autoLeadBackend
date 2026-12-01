@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '../../infrastructure/supabase/database.types';
 import type { ErrorMapper } from '../../presentation/http/errors/error-mapping';
 import type { Clock } from '../../shared/clock/clock';
+import type { Logger } from '../../shared/logging/logger.port';
 import { UuidIdGenerator } from '../../shared/ids/id-generator';
 import { FinanceAlreadyInitializedError } from './application/errors/finance-already-initialized.error';
 import { FinanceLockedError } from './application/errors/finance-locked.error';
@@ -21,6 +22,7 @@ import { QuoteSealer } from './application/services/quote.sealer';
 import { TagSealer } from './application/services/tag.sealer';
 import { VehicleDealSealer } from './application/services/vehicle-deal.sealer';
 import { VaultKeyring } from './application/services/vault-keyring';
+import { RecordedSaleLookup } from './application/services/recorded-sale-lookup';
 import { CreateFinanceEntryUseCase } from './application/use-cases/create-finance-entry.use-case';
 import { CreateFinanceTagUseCase } from './application/use-cases/create-finance-tag.use-case';
 import { DeleteFinanceEntryUseCase } from './application/use-cases/delete-finance-entry.use-case';
@@ -33,6 +35,10 @@ import { GetVehicleFinanceUseCase } from './application/use-cases/get-vehicle-fi
 import { SetVehicleDealUseCase } from './application/use-cases/set-vehicle-deal.use-case';
 import { RecordVehicleSaleUseCase } from './application/use-cases/record-vehicle-sale.use-case';
 import { ClearVehicleSaleUseCase } from './application/use-cases/clear-vehicle-sale.use-case';
+import { SellerPaymentGuard } from './application/services/seller-payment-guard';
+import { CarBuyers } from './application/services/car-buyers';
+import { RefundGuard } from './application/services/refund-guard';
+import { SaleIncomeGuard } from './application/services/sale-income-guard';
 import { ListVehicleQuotesUseCase } from './application/use-cases/list-vehicle-quotes.use-case';
 import { AddVehicleQuoteUseCase } from './application/use-cases/add-vehicle-quote.use-case';
 import { DeleteVehicleQuoteUseCase } from './application/use-cases/delete-vehicle-quote.use-case';
@@ -51,6 +57,7 @@ import { LockVaultUseCase } from './application/use-cases/lock-vault.use-case';
 import { RecoverVaultUseCase } from './application/use-cases/recover-vault.use-case';
 import { SetupVaultUseCase } from './application/use-cases/setup-vault.use-case';
 import { UnlockVaultUseCase } from './application/use-cases/unlock-vault.use-case';
+import type { IFinanceLeadConversion } from './domain/finance-lead-conversion.port';
 import type { KdfParams } from './domain/finance-crypto.port';
 import { DEFAULT_KDF_PARAMS } from './domain/finance.constants';
 import { NodeFinanceCrypto } from './infrastructure/node-finance-crypto';
@@ -103,6 +110,8 @@ import { createFinanceRouter } from './presentation/finance.routes';
 export interface FinanceComposition {
   readonly router: ReturnType<typeof createFinanceRouter>;
   readonly errorMapper: ErrorMapper;
+  /** Whether a car's sale price is recorded (read by leads before undoing a sale). */
+  readonly recordedSales: RecordedSaleLookup;
 }
 
 export interface FinanceCompositionDeps {
@@ -110,6 +119,10 @@ export interface FinanceCompositionDeps {
   readonly clock: Clock;
   /** IANA timezone "today" is taken in for the summary (BUSINESS_TIMEZONE). */
   readonly timeZone: string;
+  /** Converts the buyer's booked lead when a sale is recorded (the leads feature). */
+  readonly leadConversion: IFinanceLeadConversion;
+  /** Warns when a sealed entry holds a purpose this build doesn't know. */
+  readonly logger: Logger;
   /** Overridable so tests can use a cheap key derivation. */
   readonly kdf?: KdfParams;
 }
@@ -139,7 +152,8 @@ export function composeFinance(
   const tagQueries = new SupabaseFinanceTagQueries(infraClient);
   const vehicles = new SupabaseFinanceVehicleLookup(infraClient);
   const leads = new SupabaseFinanceLeadLookup(infraClient);
-  const entrySealer = new EntrySealer();
+  const saleIncome = new SaleIncomeGuard(leads);
+  const entrySealer = new EntrySealer(deps.logger);
   const tagSealer = new TagSealer();
   const tagSeeder = new DefaultTagSeeder(tags, tagSealer, deps.clock, ids);
 
@@ -148,7 +162,10 @@ export function composeFinance(
   const quotes = new SupabaseVehicleQuoteRepository(infraClient);
   const quoteQueries = new SupabaseVehicleQuoteQueries(infraClient);
   const dealSealer = new VehicleDealSealer();
+  const sellerPayments = new SellerPaymentGuard(deals, dealSealer, entryQueries, entrySealer);
   const quoteSealer = new QuoteSealer();
+  const carBuyers = new CarBuyers(leads);
+  const refunds = new RefundGuard(entryQueries, entrySealer, carBuyers);
   const reportData = new FinanceReportData(
     dealQueries,
     entryQueries,
@@ -157,6 +174,7 @@ export function composeFinance(
     dealSealer,
     entrySealer,
     quoteSealer,
+    carBuyers,
   );
 
   const router = createFinanceRouter({
@@ -218,6 +236,7 @@ export function composeFinance(
         vehicles,
         entrySealer,
         tagSealer,
+        leads,
       ),
     ),
     createFinanceEntryController: new CreateFinanceEntryController(
@@ -231,6 +250,12 @@ export function composeFinance(
         tagSealer,
         deps.clock,
         ids,
+        saleIncome,
+        sellerPayments,
+        deals,
+        dealSealer,
+        refunds,
+        leads,
       ),
     ),
     getFinanceEntryController: new GetFinanceEntryController(
@@ -242,6 +267,7 @@ export function composeFinance(
         vehicles,
         entrySealer,
         tagSealer,
+        leads,
       ),
     ),
     updateFinanceEntryController: new UpdateFinanceEntryController(
@@ -254,6 +280,12 @@ export function composeFinance(
         entrySealer,
         tagSealer,
         deps.clock,
+        saleIncome,
+        sellerPayments,
+        deals,
+        dealSealer,
+        refunds,
+        leads,
       ),
     ),
     deleteFinanceEntryController: new DeleteFinanceEntryController(
@@ -274,16 +306,50 @@ export function composeFinance(
         quoteSealer,
         tagSealer,
         deps.clock,
+        carBuyers,
       ),
     ),
     setVehicleDealController: new SetVehicleDealController(
-      new SetVehicleDealUseCase(policy, sessionService, vehicles, deals, dealSealer, deps.clock),
+      new SetVehicleDealUseCase(
+        policy,
+        sessionService,
+        vehicles,
+        deals,
+        dealSealer,
+        deps.clock,
+        sellerPayments,
+        entries,
+        entrySealer,
+        ids,
+      ),
     ),
     recordVehicleSaleController: new RecordVehicleSaleController(
-      new RecordVehicleSaleUseCase(policy, sessionService, vehicles, deals, dealSealer, deps.clock),
+      new RecordVehicleSaleUseCase(
+        policy,
+        sessionService,
+        vehicles,
+        deps.leadConversion,
+        deals,
+        dealSealer,
+        entryQueries,
+        entrySealer,
+        deps.clock,
+        entries,
+        ids,
+      ),
     ),
     clearVehicleSaleController: new ClearVehicleSaleController(
-      new ClearVehicleSaleUseCase(policy, sessionService, deals, dealSealer, deps.clock),
+      new ClearVehicleSaleUseCase(
+        policy,
+        sessionService,
+        deals,
+        dealSealer,
+        deps.clock,
+        vehicles,
+        entryQueries,
+        entries,
+        entrySealer,
+      ),
     ),
     listVehicleQuotesController: new ListVehicleQuotesController(
       new ListVehicleQuotesUseCase(policy, sessionService, quoteQueries, leads, quoteSealer),
@@ -315,6 +381,7 @@ export function composeFinance(
         entrySealer,
         quoteSealer,
         deps.clock,
+        carBuyers,
       ),
     ),
     listVehiclesAwaitingSalePriceController: new ListVehiclesAwaitingSalePriceController(
@@ -360,7 +427,12 @@ export function composeFinance(
       return { status: 409, code: err.code, message: err.message };
     }
     if (err instanceof InvalidFinanceKeyError) {
-      return { status: 422, code: err.code, message: err.message };
+      return {
+        status: 422,
+        code: err.code,
+        message: err.message,
+        ...(err.attemptsLeft === undefined ? {} : { details: { attemptsLeft: err.attemptsLeft } }),
+      };
     }
     if (err instanceof FinanceUnlockBlockedError) {
       return { status: 429, code: err.code, message: err.message };
@@ -368,5 +440,5 @@ export function composeFinance(
     return null;
   };
 
-  return { router, errorMapper };
+  return { router, errorMapper, recordedSales: new RecordedSaleLookup(dealQueries) };
 }

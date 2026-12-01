@@ -5,8 +5,11 @@ import type { CancelFollowUpController } from './controllers/cancel-follow-up.co
 import type { CompleteFollowUpController } from './controllers/complete-follow-up.controller';
 import type { AssociateLeadVehicleController } from './controllers/associate-lead-vehicle.controller';
 import type { ChangeLeadStatusController } from './controllers/change-lead-status.controller';
+import type { ReopenConvertedLeadController } from './controllers/reopen-converted-lead.controller';
+import type { SellVehicleToLeadController } from './controllers/sell-vehicle-to-lead.controller';
 import type { CreateLeadController } from './controllers/create-lead.controller';
 import type { GetLeadController } from './controllers/get-lead.controller';
+import type { LookupContactByPhoneController } from './controllers/lookup-contact-by-phone.controller';
 import type { ListLeadFollowUpsController } from './controllers/list-lead-follow-ups.controller';
 import type { ListLeadVehicleMatchesController } from './controllers/list-lead-vehicle-matches.controller';
 import type { ListLeadStatusHistoryController } from './controllers/list-lead-status-history.controller';
@@ -23,9 +26,12 @@ export interface LeadsRouterDeps {
   readonly createLeadController: CreateLeadController;
   readonly listLeadsController: ListLeadsController;
   readonly getLeadController: GetLeadController;
+  readonly lookupContactByPhoneController: LookupContactByPhoneController;
   readonly associateLeadVehicleController: AssociateLeadVehicleController;
   readonly assignLeadController: AssignLeadController;
   readonly changeLeadStatusController: ChangeLeadStatusController;
+  readonly reopenConvertedLeadController: ReopenConvertedLeadController;
+  readonly sellVehicleToLeadController: SellVehicleToLeadController;
   readonly scheduleFollowUpController: ScheduleFollowUpController;
   readonly listLeadFollowUpsController: ListLeadFollowUpsController;
   readonly completeFollowUpController: CompleteFollowUpController;
@@ -48,6 +54,8 @@ export function createLeadsRouter(deps: LeadsRouterDeps): Router {
   router.get('/', deps.listLeadsController.handle());
   // Before '/:id' so these static segments are not read as a lead id.
   router.post('/vehicle-suggestions', deps.suggestVehiclesController.handle());
+  // Before '/:id', or 'contact-lookup' would be read as a lead id.
+  router.get('/contact-lookup', deps.lookupContactByPhoneController.handle());
   router.get('/vehicle-matches/:vehicleId', deps.listVehicleLeadMatchesController.handle());
   router.get('/:id', deps.getLeadController.handle());
   router.patch('/:id', deps.updateLeadController.handle());
@@ -56,6 +64,8 @@ export function createLeadsRouter(deps: LeadsRouterDeps): Router {
   router.put('/:id/assignment', deps.assignLeadController.handle());
   router.put('/:id/preference', deps.setLeadPreferenceController.handle());
   router.post('/:id/status', deps.changeLeadStatusController.handle());
+  router.post('/:id/reopen', deps.reopenConvertedLeadController.handle());
+  router.post('/:id/sell', deps.sellVehicleToLeadController.handle());
   router.get('/:id/status-history', deps.listLeadStatusHistoryController.handle());
   router.get('/:id/vehicle-matches', deps.listLeadVehicleMatchesController.handle());
   router.get('/:id/follow-ups', deps.listLeadFollowUpsController.handle());

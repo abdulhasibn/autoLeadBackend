@@ -14,6 +14,7 @@ import type { IVehicleLinkSync } from './domain/vehicle-link-sync.port';
 import type { IVehicleSale } from './domain/vehicle-sale.port';
 import { LeadManagementPolicy } from './application/policies/lead-management.policy';
 import { LeadLinkService } from './application/services/lead-link.service';
+import { BookedLeadConversionService } from './application/services/booked-lead-conversion.service';
 import { VehicleLinkRefresher } from './application/services/vehicle-link-refresher';
 import { AssignLeadUseCase } from './application/use-cases/assign-lead.use-case';
 import { CancelFollowUpUseCase } from './application/use-cases/cancel-follow-up.use-case';
@@ -22,6 +23,7 @@ import { AssociateLeadVehicleUseCase } from './application/use-cases/associate-l
 import { ChangeLeadStatusUseCase } from './application/use-cases/change-lead-status.use-case';
 import { CreateLeadUseCase } from './application/use-cases/create-lead.use-case';
 import { GetLeadUseCase } from './application/use-cases/get-lead.use-case';
+import { LookupContactByPhoneUseCase } from './application/use-cases/lookup-contact-by-phone.use-case';
 import { ListLeadFollowUpsUseCase } from './application/use-cases/list-lead-follow-ups.use-case';
 import { ListLeadVehicleMatchesUseCase } from './application/use-cases/list-lead-vehicle-matches.use-case';
 import { ListLeadStatusHistoryUseCase } from './application/use-cases/list-lead-status-history.use-case';
@@ -42,8 +44,14 @@ import { CancelFollowUpController } from './presentation/controllers/cancel-foll
 import { CompleteFollowUpController } from './presentation/controllers/complete-follow-up.controller';
 import { AssociateLeadVehicleController } from './presentation/controllers/associate-lead-vehicle.controller';
 import { ChangeLeadStatusController } from './presentation/controllers/change-lead-status.controller';
+import { ReopenConvertedLeadController } from './presentation/controllers/reopen-converted-lead.controller';
+import { ReopenConvertedLeadUseCase } from './application/use-cases/reopen-converted-lead.use-case';
+import { SellVehicleToLeadUseCase } from './application/use-cases/sell-vehicle-to-lead.use-case';
+import { SellVehicleToLeadController } from './presentation/controllers/sell-vehicle-to-lead.controller';
+import type { IRecordedSaleLookup } from './domain/recorded-sale-lookup.port';
 import { CreateLeadController } from './presentation/controllers/create-lead.controller';
 import { GetLeadController } from './presentation/controllers/get-lead.controller';
+import { LookupContactByPhoneController } from './presentation/controllers/lookup-contact-by-phone.controller';
 import { ListLeadFollowUpsController } from './presentation/controllers/list-lead-follow-ups.controller';
 import { ListLeadVehicleMatchesController } from './presentation/controllers/list-lead-vehicle-matches.controller';
 import { ListLeadStatusHistoryController } from './presentation/controllers/list-lead-status-history.controller';
@@ -61,6 +69,7 @@ export interface LeadsComposition {
   readonly errorMapper: ErrorMapper;
   readonly linkedLeads: LeadLinkService;
   readonly linkedLeadCounts: Pick<ILeadQueries, 'countActiveByVehicles'>;
+  readonly bookedLeadConversion: BookedLeadConversionService;
 }
 
 export interface LeadsCompositionDeps {
@@ -71,6 +80,8 @@ export interface LeadsCompositionDeps {
   readonly vehicleSale: IVehicleSale;
   readonly catalogLineage: ICatalogLineageLookup;
   readonly matchableVehicles: IMatchableVehicleLookup;
+  /** Finance: whether a car's sale price is recorded (blocks undoing the sale). */
+  readonly recordedSales: IRecordedSaleLookup;
 }
 
 /**
@@ -149,7 +160,11 @@ export function composeLeads(
     queries,
     deps.matchableVehicles,
   );
-  const suggestVehiclesUseCase = new SuggestVehiclesUseCase(policy, deps.matchableVehicles);
+  const suggestVehiclesUseCase = new SuggestVehiclesUseCase(
+    policy,
+    deps.matchableVehicles,
+    deps.catalogLineage,
+  );
   const listLeadStatusHistoryUseCase = new ListLeadStatusHistoryUseCase(
     policy,
     queries,
@@ -161,9 +176,33 @@ export function composeLeads(
     createLeadController: new CreateLeadController(createLeadUseCase),
     listLeadsController: new ListLeadsController(listLeadsUseCase),
     getLeadController: new GetLeadController(getLeadUseCase),
+    lookupContactByPhoneController: new LookupContactByPhoneController(
+      new LookupContactByPhoneUseCase(policy, repo),
+    ),
     associateLeadVehicleController: new AssociateLeadVehicleController(associateLeadVehicleUseCase),
     assignLeadController: new AssignLeadController(assignLeadUseCase),
     changeLeadStatusController: new ChangeLeadStatusController(changeLeadStatusUseCase),
+    sellVehicleToLeadController: new SellVehicleToLeadController(
+      new SellVehicleToLeadUseCase(
+        policy,
+        repo,
+        deps.linkableVehicleLookup,
+        associateLeadVehicleUseCase,
+        changeLeadStatusUseCase,
+        vehicleLinks,
+        deps.clock,
+      ),
+    ),
+    reopenConvertedLeadController: new ReopenConvertedLeadController(
+      new ReopenConvertedLeadUseCase(
+        policy,
+        repo,
+        deps.vehicleSale,
+        deps.recordedSales,
+        vehicleLinks,
+        deps.clock,
+      ),
+    ),
     scheduleFollowUpController: new ScheduleFollowUpController(scheduleFollowUpUseCase),
     listLeadFollowUpsController: new ListLeadFollowUpsController(listLeadFollowUpsUseCase),
     completeFollowUpController: new CompleteFollowUpController(completeFollowUpUseCase),
@@ -195,5 +234,6 @@ export function composeLeads(
     errorMapper,
     linkedLeads: new LeadLinkService(repo, deps.clock),
     linkedLeadCounts: queries,
+    bookedLeadConversion: new BookedLeadConversionService(repo, changeLeadStatusUseCase),
   };
 }

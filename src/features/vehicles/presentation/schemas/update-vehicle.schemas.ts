@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  acquisitionTypeSchema,
   colourSchema,
   fuelTypeSchema,
   kmDrivenSchema,
@@ -24,12 +25,16 @@ export const updateVehicleBodySchema = z.object({
   numPreviousOwners: previousOwnersSchema,
   colour: colourSchema,
   insuranceValidUntil: optionalInsuranceDateSchema,
+  /** Omitted: kept, unless a date is set. */
+  insuranceNil: z.boolean().optional(),
   rcStatus: optionalRcStatusSchema,
   serviceHistory: optionalServiceHistorySchema,
   accidentHistory: z.boolean(),
   loanStatus: optionalLoanStatusSchema,
   location: optionalTextSchema,
   description: optionalTextSchema,
+  /** Optional: purchase vs commission, correctable until the car is sold. */
+  acquisitionType: acquisitionTypeSchema.optional(),
 });
 
 export type UpdateVehicleBody = z.infer<typeof updateVehicleBodySchema>;

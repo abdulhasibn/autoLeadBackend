@@ -1,3 +1,11 @@
+import type { CurrentBuyers } from '../domain/vehicle-money';
+import { CarBuyers } from '../application/services/car-buyers';
+import { RefundGuard } from '../application/services/refund-guard';
+import { SaleIncomeGuard } from '../application/services/sale-income-guard';
+import { SellerPaymentGuard } from '../application/services/seller-payment-guard';
+import { CreateFinanceEntryUseCase } from '../application/use-cases/create-finance-entry.use-case';
+import { SetVehicleDealUseCase } from '../application/use-cases/set-vehicle-deal.use-case';
+import { UpdateFinanceEntryUseCase } from '../application/use-cases/update-finance-entry.use-case';
 import type { AuthenticatedContext } from '../../../domain/shared/auth-context';
 import type { Money } from '../domain/money.value-object';
 import type { SaleModel } from '../domain/sale-model';
@@ -26,6 +34,7 @@ import type { IFinanceVaultRepository } from '../domain/finance-vault.repository
 import type { FinanceEntryId } from '../domain/finance-entry-id';
 import type {
   FinanceEntryCriteria,
+  FinanceEntryFilter,
   IFinanceEntryQueries,
   SealedEntryPage,
 } from '../domain/finance-entry.queries';
@@ -55,6 +64,8 @@ import { NodeFinanceCrypto } from '../infrastructure/node-finance-crypto';
 import { toLeadId, type LeadId } from '../../../domain/shared/lead-id';
 import { toShowroomId, type ShowroomId } from '../../../domain/shared/showroom-id';
 import type { FinanceLeadFacts, IFinanceLeadLookup } from '../domain/finance-lead-lookup.port';
+import type { IFinanceLeadConversion } from '../domain/finance-lead-conversion.port';
+import { BusinessRuleViolationError } from '../../../domain/errors/business-rule-violation.error';
 import { toVehicleId, type VehicleId } from '../../../domain/shared/vehicle-id';
 
 /** Cheap scrypt cost so tests run fast; production uses DEFAULT_KDF_PARAMS. */
@@ -187,7 +198,28 @@ export class InMemoryFinanceEntryStore implements IFinanceEntryRepository, IFina
   }
 
   async list(criteria: FinanceEntryCriteria): Promise<SealedEntryPage> {
-    const matched = [...this.rows.values()]
+    // Same order as the Supabase query, so the cap drops the same (oldest) rows.
+    const matched = this.matching(criteria).sort(
+      (a, b) => b.entryDate.localeCompare(a.entryDate) || a.id.localeCompare(b.id),
+    );
+    return {
+      rows: matched.slice(0, criteria.maxRows),
+      truncated: matched.length > criteria.maxRows,
+    };
+  }
+
+  /** Page size `scan` yields; small values exercise multi-page folding. */
+  scanPageSize = 1000;
+
+  async *scan(filter: FinanceEntryFilter): AsyncIterable<readonly SealedFinanceEntry[]> {
+    const matched = this.matching(filter).sort((a, b) => a.id.localeCompare(b.id));
+    for (let i = 0; i < matched.length; i += this.scanPageSize) {
+      yield matched.slice(i, i + this.scanPageSize);
+    }
+  }
+
+  private matching(criteria: FinanceEntryFilter): SealedFinanceEntry[] {
+    return [...this.rows.values()]
       .filter((row) => row.deletedAt === null)
       .filter((row) => criteria.from === undefined || row.entryDate >= criteria.from)
       .filter((row) => criteria.to === undefined || row.entryDate <= criteria.to)
@@ -202,10 +234,6 @@ export class InMemoryFinanceEntryStore implements IFinanceEntryRepository, IFina
               ? row.vehicleId === null
               : true,
       );
-    return {
-      rows: matched.slice(0, criteria.maxRows),
-      truncated: matched.length > criteria.maxRows,
-    };
   }
 }
 
@@ -257,9 +285,60 @@ export const LEAD_DELETED = toLeadId('eeeeeeee-0000-4000-8000-000000000002');
 
 export class FakeFinanceLeadLookup implements IFinanceLeadLookup {
   readonly leads = new Map<string, FinanceLeadFacts>([
-    [LEAD_ANIL, { id: LEAD_ANIL, name: 'Anil Kumar', phone: '+919876500001', deleted: false }],
-    [LEAD_DELETED, { id: LEAD_DELETED, name: 'Old Lead', phone: '+919876500002', deleted: true }],
+    [
+      LEAD_ANIL,
+      {
+        id: LEAD_ANIL,
+        name: 'Anil Kumar',
+        phone: '+919876500001',
+        deleted: false,
+        status: 'new',
+        vehicleId: null,
+      },
+    ],
+    [
+      LEAD_DELETED,
+      {
+        id: LEAD_DELETED,
+        name: 'Old Lead',
+        phone: '+919876500002',
+        deleted: true,
+        status: 'new',
+        vehicleId: null,
+      },
+    ],
   ]);
+  /** Booking-confirmed leads per car; tests fill it in. */
+  readonly booked = new Map<string, LeadId[]>();
+
+  async listBookedForVehicle(vehicleId: VehicleId): Promise<readonly FinanceLeadFacts[]> {
+    return this.findMany(this.booked.get(vehicleId) ?? []);
+  }
+
+  async listBookedForVehicles(
+    vehicleIds: readonly VehicleId[],
+  ): Promise<ReadonlyMap<string, readonly FinanceLeadFacts[]>> {
+    return new Map(
+      await Promise.all(
+        vehicleIds.map(async (id) => [id as string, await this.listBookedForVehicle(id)] as const),
+      ),
+    );
+  }
+
+  /** Adds a lead on `vehicleId`; `booked` also confirms its booking on that car. */
+  addLead(
+    id: LeadId,
+    name: string,
+    vehicleId: VehicleId | null,
+    booked = false,
+    status = booked ? 'booking_confirmed' : 'new',
+  ): LeadId {
+    this.leads.set(id, { id, name, phone: null, deleted: false, status, vehicleId });
+    if (booked && vehicleId !== null) {
+      this.booked.set(vehicleId, [...(this.booked.get(vehicleId) ?? []), id]);
+    }
+    return id;
+  }
 
   async findMany(ids: readonly LeadId[]): Promise<readonly FinanceLeadFacts[]> {
     return ids.flatMap((id) => {
@@ -276,7 +355,7 @@ function car(
   status: string,
   deleted: boolean,
 ): FinanceVehicleFacts {
-  return { id, showroomId, label, status, deleted, saleModel: 'purchase' };
+  return { id, showroomId, label, status, deleted, saleModel: 'purchase', soldLeadId: null };
 }
 
 export class FakeFinanceVehicleLookup implements IFinanceVehicleLookup {
@@ -308,9 +387,45 @@ export class FakeFinanceVehicleLookup implements IFinanceVehicleLookup {
   async listSoldWithoutSale(): Promise<readonly SoldVehicleFacts[]> {
     return [...this.cars.values()]
       .filter((car) => car.status === 'sold' && !car.deleted)
-      .filter((car) => (this.deals.rows.get(car.id)?.soldOn ?? null) === null)
-      .map((car) => ({ ...car, soldLeadId: null }));
+      .filter((car) => (this.deals.rows.get(car.id)?.soldOn ?? null) === null);
   }
+}
+
+/** Converts a booked lead the way the leads feature does: the car becomes sold. */
+export class FakeFinanceLeadConversion implements IFinanceLeadConversion {
+  readonly converted: { vehicleId: VehicleId; leadId: LeadId }[] = [];
+
+  constructor(
+    private readonly vehicles: FakeFinanceVehicleLookup,
+    private readonly leads: FakeFinanceLeadLookup,
+  ) {}
+
+  async convertBookedLead(vehicleId: VehicleId, leadId: LeadId): Promise<void> {
+    const booked = this.leads.booked.get(vehicleId) ?? [];
+    if (!booked.includes(leadId)) {
+      throw new BusinessRuleViolationError(
+        'SALE_LEAD_NOT_BOOKED',
+        'Lead is not booked for this car',
+      );
+    }
+    const car = this.vehicles.cars.get(vehicleId);
+    if (car !== undefined) {
+      car.status = 'sold';
+      car.soldLeadId = leadId;
+    }
+    this.leads.booked.set(
+      vehicleId,
+      booked.filter((id) => id !== leadId),
+    );
+    this.converted.push({ vehicleId, leadId });
+  }
+}
+
+/** Test shortcut: the car was sold through a lead converted from the CRM. */
+export function markCarSold(kit: FinanceTestKit, vehicleId: VehicleId): void {
+  const car = kit.vehicles.cars.get(vehicleId);
+  if (car === undefined) throw new Error(`No fake car ${vehicleId}`);
+  car.status = 'sold';
 }
 
 export class InMemoryVehicleDealStore implements IVehicleDealRepository, IVehicleDealQueries {
@@ -383,6 +498,7 @@ export interface FinanceTestKit {
   readonly dealSealer: VehicleDealSealer;
   readonly quoteSealer: QuoteSealer;
   readonly leads: FakeFinanceLeadLookup;
+  readonly leadConversion: FakeFinanceLeadConversion;
 }
 
 export function createFinanceTestKit(now = new Date('2026-11-02T10:00:00.000Z')): FinanceTestKit {
@@ -395,6 +511,8 @@ export function createFinanceTestKit(now = new Date('2026-11-02T10:00:00.000Z'))
   const tags = new InMemoryFinanceTagStore();
   const tagSealer = new TagSealer();
   const deals = new InMemoryVehicleDealStore();
+  const vehicles = new FakeFinanceVehicleLookup(deals);
+  const leads = new FakeFinanceLeadLookup();
   return {
     clock,
     ids,
@@ -408,7 +526,7 @@ export function createFinanceTestKit(now = new Date('2026-11-02T10:00:00.000Z'))
     sessionService: new FinanceSessionService(sessions, crypto, clock, ids),
     entries: new InMemoryFinanceEntryStore(),
     tags,
-    vehicles: new FakeFinanceVehicleLookup(deals),
+    vehicles,
     entrySealer: new EntrySealer(),
     tagSealer,
     tagSeeder: new DefaultTagSeeder(tags, tagSealer, clock, ids),
@@ -416,7 +534,8 @@ export function createFinanceTestKit(now = new Date('2026-11-02T10:00:00.000Z'))
     quotes: new InMemoryVehicleQuoteStore(),
     dealSealer: new VehicleDealSealer(),
     quoteSealer: new QuoteSealer(),
-    leads: new FakeFinanceLeadLookup(),
+    leads,
+    leadConversion: new FakeFinanceLeadConversion(vehicles, leads),
   };
 }
 
@@ -483,4 +602,74 @@ export function onCommission(commissionBasisPoints: number | null): {
     saleModel: 'commission',
     terms: commissionBasisPoints === null ? null : dealTerms({ commissionBasisPoints }),
   };
+}
+
+/** A sold car with no recorded sold lead: unassigned buyer money counts as the buyer's (as before BE-77). */
+export const SOLD_NO_LEAD: CurrentBuyers = { carSold: true, soldLeadId: null, bookedLeadIds: [] };
+
+export function carBuyers(k: FinanceTestKit): CarBuyers {
+  return new CarBuyers(k.leads);
+}
+
+export function refundGuard(k: FinanceTestKit): RefundGuard {
+  return new RefundGuard(k.entries, k.entrySealer, carBuyers(k));
+}
+
+/** The seller-payment guard over the kit's in-memory stores. */
+export function sellerPaymentGuard(k: FinanceTestKit): SellerPaymentGuard {
+  return new SellerPaymentGuard(k.deals, k.dealSealer, k.entries, k.entrySealer);
+}
+
+export function makeCreateEntry(k: FinanceTestKit): CreateFinanceEntryUseCase {
+  return new CreateFinanceEntryUseCase(
+    k.policy,
+    k.sessionService,
+    k.entries,
+    k.tags,
+    k.vehicles,
+    k.entrySealer,
+    k.tagSealer,
+    k.clock,
+    k.ids,
+    new SaleIncomeGuard(k.leads),
+    sellerPaymentGuard(k),
+    k.deals,
+    k.dealSealer,
+    refundGuard(k),
+    k.leads,
+  );
+}
+
+export function makeUpdateEntry(k: FinanceTestKit): UpdateFinanceEntryUseCase {
+  return new UpdateFinanceEntryUseCase(
+    k.policy,
+    k.sessionService,
+    k.entries,
+    k.tags,
+    k.vehicles,
+    k.entrySealer,
+    k.tagSealer,
+    k.clock,
+    new SaleIncomeGuard(k.leads),
+    sellerPaymentGuard(k),
+    k.deals,
+    k.dealSealer,
+    refundGuard(k),
+    k.leads,
+  );
+}
+
+export function makeSetDeal(k: FinanceTestKit): SetVehicleDealUseCase {
+  return new SetVehicleDealUseCase(
+    k.policy,
+    k.sessionService,
+    k.vehicles,
+    k.deals,
+    k.dealSealer,
+    k.clock,
+    sellerPaymentGuard(k),
+    k.entries,
+    k.entrySealer,
+    k.ids,
+  );
 }

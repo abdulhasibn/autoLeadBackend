@@ -6,7 +6,12 @@ import type { Database } from '../../../infrastructure/supabase/database.types';
 import type { AuthSession, SignOutScope } from '../application/ports/auth.port';
 import type { IAuthProvider } from '../application/ports/auth.port';
 import type { ITokenVerifier } from '../application/ports/token-verifier.port';
-import { isProviderFailure, toUnexpectedAuthError } from './supabase-auth-errors';
+import {
+  isNetworkFailure,
+  isProviderFailure,
+  isRateLimited,
+  toUnexpectedAuthError,
+} from './supabase-auth-errors';
 
 /**
  * Supabase Auth adapter — implements IAuthProvider (email + password) and
@@ -19,7 +24,14 @@ import { isProviderFailure, toUnexpectedAuthError } from './supabase-auth-errors
  * user's JWT explicitly are allowed here (see supabase-client.ts).
  */
 export class SupabaseAuthAdapter implements IAuthProvider, ITokenVerifier {
-  constructor(private readonly anonClient: SupabaseClient<Database>) {}
+  /**
+   * @param verifyRetryDelayMs pause before the one retry of a token check that
+   *   failed at the network level (no HTTP status).
+   */
+  constructor(
+    private readonly anonClient: SupabaseClient<Database>,
+    private readonly verifyRetryDelayMs = 200,
+  ) {}
 
   // ── IAuthProvider ─────────────────────────────────────────────────────────
 
@@ -69,13 +81,46 @@ export class SupabaseAuthAdapter implements IAuthProvider, ITokenVerifier {
   // ── ITokenVerifier ────────────────────────────────────────────────────────
 
   async verify(bearerToken: string): Promise<UserId | null> {
-    const { data, error } = await this.anonClient.auth.getUser(bearerToken);
+    let { data, error } = await this.anonClient.auth.getUser(bearerToken);
 
-    if (error !== null || data.user === null) {
+    // A dropped connection or DNS blip never reached Auth: try once more before
+    // answering 503. HTTP errors (5xx, 429, 4xx) are answers and are not retried.
+    if (error !== null && isNetworkFailure(error)) {
+      await new Promise((resolve) => setTimeout(resolve, this.verifyRetryDelayMs));
+      ({ data, error } = await this.anonClient.auth.getUser(bearerToken));
+    }
+
+    if (error !== null) {
+      // An outage or throttle says nothing about the token: surface it as
+      // 503 / 429 so clients retry instead of signing the user out. Every
+      // other error (invalid, expired, revoked, session gone) is a plain 401.
+      if (isProviderFailure(error) || isRateLimited(error)) {
+        throw toUnexpectedAuthError(error, 'verify token');
+      }
+      return null;
+    }
+    if (data.user === null) {
       return null;
     }
 
     return toUserId(data.user.id);
+  }
+
+  claimedSubject(bearerToken: string): UserId | null {
+    const payload = bearerToken.split('.')[1];
+    if (payload === undefined || payload === '') {
+      return null;
+    }
+    try {
+      const claims: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+      if (typeof claims !== 'object' || claims === null || !('sub' in claims)) {
+        return null;
+      }
+      const { sub } = claims;
+      return typeof sub === 'string' && sub !== '' ? toUserId(sub) : null;
+    } catch {
+      return null;
+    }
   }
 }
 

@@ -23,9 +23,18 @@ How the money moves on a commission sale (client's answers):
   - owed by buyer = finalised − Σ `sale` income, as before
 - **P&L** adds a `commissions` line on the sale date, part of gross profit. A commission car's costs never appear in P&L. A sold car missing its purchase rate *or* commission % is counted in `carsMissingPurchaseRate` and `uncountedSales`, as before.
 - Purchase cars are unchanged.
+- **"Sales" means purchased cars, on every screen** (amended 2026-11-23, issue UX-1). P&L `sales`, the finance summary's `sales` and the profit-per-car report's `totals.sales` all sum the finalised prices of sold purchase cars with a known rate. A commission car's full price is never "sales": it is returned apart as `commissionSalesValue` (P&L line and buckets, summary windows, profit-per-car totals), information only, outside cost of sales and profit. What we earn on those cars is `commissions`; the summary window also returns it. Screens label the figure "Sales (purchased cars)" and show the commission-car value and commission beside it. Rejected: counting commission cars' price as sales (overstates revenue with owners' money and needs a made-up cost of sales).
 
 ## Considered Options
 
 - **Commission as a ledger entry the admin types in.** Rejected: the % is agreed up front, so the app can work it out, and a typed amount could disagree with it.
 - **Costs reduce our commission.** Rejected by the client: costs come out of the owner's payout.
 - **Keep `intermediary_sale` as a third model.** Rejected: the client never does it, and its profit rule was never defined (ADR-0009).
+
+## Amendment (2026-11-24, BE-78): commission cars in Stock
+
+Stock now uses the same cash-paid rule for both models (see the ADR-0015 amendment): money in stock = Σ `purchase` entries + Σ `cost` entries. A commission car's advance to its owner (a `purchase` entry) therefore counts, and the car appears in the Stock report even with no costs (CR-2). A commission car's `landingCost` stays "costs only", as defined above.
+
+## Amendment (2026-11-24, BE-77): buyer money on commission cars
+
+Commission cars settle buyer money exactly like purchase cars: `owedByBuyer` = finalised price − net of the sale lead, and money from a buyer who backed out is a refund owed to them (see the ADR-0015 amendment). The commission and the owner's payout are worked out from the finalised price and costs only, so a refund never changes them; a `refund` entry is not a `cost` and does not enter the owner's payout.

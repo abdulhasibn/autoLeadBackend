@@ -32,6 +32,10 @@ import {
   TEST_KDF,
   createFinanceTestKit,
   type FinanceTestKit,
+  LEAD_ANIL,
+  markCarSold,
+  makeCreateEntry,
+  makeUpdateEntry,
 } from './fakes';
 
 const ADMIN_IN_A: AuthenticatedContext = { ...ADMIN, showroomId: SHOWROOM_A };
@@ -74,27 +78,8 @@ describe('finance ledger', () => {
       k.clock,
       k.tagSeeder,
     );
-    createEntry = new CreateFinanceEntryUseCase(
-      k.policy,
-      k.sessionService,
-      k.entries,
-      k.tags,
-      k.vehicles,
-      k.entrySealer,
-      k.tagSealer,
-      k.clock,
-      k.ids,
-    );
-    updateEntry = new UpdateFinanceEntryUseCase(
-      k.policy,
-      k.sessionService,
-      k.entries,
-      k.tags,
-      k.vehicles,
-      k.entrySealer,
-      k.tagSealer,
-      k.clock,
-    );
+    createEntry = makeCreateEntry(k);
+    updateEntry = makeUpdateEntry(k);
     deleteEntry = new DeleteFinanceEntryUseCase(
       k.policy,
       k.sessionService,
@@ -110,6 +95,7 @@ describe('finance ledger', () => {
       k.vehicles,
       k.entrySealer,
       k.tagSealer,
+      k.leads,
     );
     listEntries = new ListFinanceEntriesUseCase(
       k.policy,
@@ -119,6 +105,7 @@ describe('finance ledger', () => {
       k.vehicles,
       k.entrySealer,
       k.tagSealer,
+      k.leads,
     );
     listTags = new ListFinanceTagsUseCase(k.policy, k.sessionService, k.tags, k.tagSealer);
     createTag = new CreateFinanceTagUseCase(
@@ -273,6 +260,7 @@ describe('finance ledger', () => {
 
     it("from a car's screen: car showroom, car label and default purpose", async () => {
       const cost = await newEntry({ vehicleId: CRETA, tagIds: [tagIds['Painting'] ?? ''] });
+      kit.leads.booked.set(CRETA, [LEAD_ANIL]); // a buyer, so a payment from them is allowed
       const payment = await newEntry({ kind: 'income', vehicleId: CRETA });
 
       expect(cost).toMatchObject({
@@ -324,7 +312,13 @@ describe('finance ledger', () => {
       const created = await newEntry();
 
       const linked = await updateEntry.execute(
-        { sessionToken: token, entryId: created.id, vehicleId: SWIFT, purpose: 'purchase' },
+        {
+          sessionToken: token,
+          entryId: created.id,
+          vehicleId: SWIFT,
+          purpose: 'purchase',
+          deal: { purchaseRatePaise: 50_000_000, commissionBasisPoints: null, purchasedOn: null },
+        },
         ADMIN,
       );
       expect(linked).toMatchObject({ purpose: 'purchase', showroomId: SHOWROOM_A });
@@ -388,6 +382,53 @@ describe('finance ledger', () => {
       expect((await list()).total).toBe(0);
     });
 
+    describe('an entry saved by a newer version (unknown purpose)', () => {
+      async function newerEntry() {
+        const created = await newEntry({ vehicleId: SWIFT, purpose: 'cost' });
+        const { cipher } = await kit.sessionService.open(ADMIN, token);
+        const row = kit.entries.rows.get(created.id);
+        if (row === undefined) {
+          throw new Error('entry not stored');
+        }
+        const payload = JSON.parse(cipher.open(row.payload, `finance_entries:${created.id}`));
+        const stored = {
+          ...row,
+          payload: cipher.seal(
+            JSON.stringify({ ...payload, purpose: 'warranty' }),
+            `finance_entries:${created.id}`,
+          ),
+        };
+        kit.entries.rows.set(created.id, stored);
+        return { id: created.id, stored };
+      }
+
+      it('is read-only: edit answers ENTRY_FROM_NEWER_VERSION and stores nothing', async () => {
+        const { id, stored } = await newerEntry();
+
+        await expect(
+          updateEntry.execute({ sessionToken: token, entryId: id, note: 'x' }, ADMIN),
+        ).rejects.toMatchObject({ code: 'ENTRY_FROM_NEWER_VERSION' });
+        expect(kit.entries.rows.get(id)).toBe(stored);
+      });
+
+      it('is read-only: delete answers ENTRY_FROM_NEWER_VERSION and keeps the entry', async () => {
+        const { id, stored } = await newerEntry();
+
+        await expect(
+          deleteEntry.execute({ sessionToken: token, entryId: id }, ADMIN),
+        ).rejects.toMatchObject({ code: 'ENTRY_FROM_NEWER_VERSION' });
+        expect(kit.entries.rows.get(id)).toBe(stored);
+      });
+
+      it('can still be read', async () => {
+        const { id } = await newerEntry();
+
+        const got = await getEntry.execute({ sessionToken: token, entryId: id }, ADMIN);
+
+        expect(got.purpose).toBe('cost');
+      });
+    });
+
     it('is locked without a session and admin-only', async () => {
       await expect(
         listTags.execute({ sessionToken: null, includeArchived: false }, ADMIN),
@@ -438,7 +479,13 @@ describe('finance ledger', () => {
         tagIds: [painting],
         party: 'Ace Paints',
       });
-      await newEntry({ amountPaise: 1_000_000, vehicleId: SWIFT, purpose: 'purchase' });
+      await newEntry({
+        amountPaise: 1_000_000,
+        vehicleId: SWIFT,
+        purpose: 'purchase',
+        deal: { purchaseRatePaise: 50_000_000, commissionBasisPoints: null, purchasedOn: null },
+      });
+      kit.leads.booked.set(SWIFT, [LEAD_ANIL]);
       await newEntry({ kind: 'income', amountPaise: 5_000_000, vehicleId: SWIFT });
       await newEntry({ amountPaise: 300_000, note: 'Electricity bill' });
       await newEntry({ amountPaise: 999_900, entryDate: '2026-09-30' });
@@ -494,10 +541,79 @@ describe('finance ledger', () => {
     });
   });
 
+  describe('money from a buyer on a car with no buyer (#32)', () => {
+    const liveRows = () => [...kit.entries.rows.values()].filter((r) => r.deletedAt === null);
+
+    it('refuses sale income on an open car with no booked lead, and saves nothing', async () => {
+      await expect(newEntry({ kind: 'income', vehicleId: SWIFT })).rejects.toMatchObject({
+        code: 'SALE_NOT_RECORDED',
+      });
+      await expect(
+        newEntry({ kind: 'income', vehicleId: SWIFT, purpose: 'sale' }),
+      ).rejects.toMatchObject({ code: 'SALE_NOT_RECORDED' });
+      expect(liveRows()).toHaveLength(0);
+    });
+
+    it('allows it with a booked lead (a token advance) or once the car is sold', async () => {
+      kit.leads.booked.set(SWIFT, [LEAD_ANIL]);
+      await expect(newEntry({ kind: 'income', vehicleId: SWIFT })).resolves.toMatchObject({
+        purpose: 'sale',
+      });
+      markCarSold(kit, CRETA);
+      await expect(newEntry({ kind: 'income', vehicleId: CRETA })).resolves.toMatchObject({
+        purpose: 'sale',
+      });
+    });
+
+    it('still allows other income and expenses on an open car', async () => {
+      await expect(
+        newEntry({ kind: 'income', vehicleId: SWIFT, purpose: 'other' }),
+      ).resolves.toMatchObject({ purpose: 'other' });
+      await expect(newEntry({ vehicleId: SWIFT })).resolves.toMatchObject({ purpose: 'cost' });
+    });
+
+    it('refuses linking income to, or making it sale income on, a car with no buyer', async () => {
+      const business = await newEntry({ kind: 'income' });
+      await expect(
+        updateEntry.execute({ sessionToken: token, entryId: business.id, vehicleId: SWIFT }, ADMIN),
+      ).rejects.toMatchObject({ code: 'SALE_NOT_RECORDED' });
+
+      const other = await newEntry({ kind: 'income', vehicleId: SWIFT, purpose: 'other' });
+      await expect(
+        updateEntry.execute({ sessionToken: token, entryId: other.id, purpose: 'sale' }, ADMIN),
+      ).rejects.toMatchObject({ code: 'SALE_NOT_RECORDED' });
+      await expect(
+        updateEntry.execute(
+          { sessionToken: token, entryId: business.id, vehicleId: SWIFT, purpose: 'other' },
+          ADMIN,
+        ),
+      ).resolves.toMatchObject({ purpose: 'other' });
+    });
+
+    it('lets an existing buyer payment be edited after the booking ends', async () => {
+      kit.leads.booked.set(SWIFT, [LEAD_ANIL]);
+      const token_ = await newEntry({ kind: 'income', vehicleId: SWIFT });
+      kit.leads.booked.set(SWIFT, []);
+
+      await expect(
+        updateEntry.execute(
+          { sessionToken: token, entryId: token_.id, amountPaise: 123_400 },
+          ADMIN,
+        ),
+      ).resolves.toMatchObject({ amount: 1234 });
+    });
+  });
+
   it("handles the client's worked example on one car", async () => {
     const t = (name: string) => [tagIds[name] ?? ''];
     const car = { vehicleId: SWIFT };
-    await newEntry({ ...car, amountPaise: 20_000_000, purpose: 'purchase', tagIds: t('Purchase') });
+    await newEntry({
+      ...car,
+      amountPaise: 20_000_000,
+      purpose: 'purchase',
+      tagIds: t('Purchase'),
+      deal: { purchaseRatePaise: 50_000_000, commissionBasisPoints: null, purchasedOn: null },
+    });
     await newEntry({ ...car, amountPaise: 30_000_000, purpose: 'purchase', tagIds: t('Purchase') });
     await newEntry({ ...car, amountPaise: 1_000_000, tagIds: t('Mediator commission') });
     await newEntry({ ...car, amountPaise: 500_000, tagIds: t('Painting') });
@@ -505,6 +621,7 @@ describe('finance ledger', () => {
     await newEntry({ ...car, amountPaise: 500_000, tagIds: t('Rubbing polish') });
     await newEntry({ ...car, amountPaise: 1_500_000, tagIds: [...t('Insurance'), ...t('Tyres')] });
     await newEntry({ ...car, amountPaise: 500_000, tagIds: [...t('Travel'), ...t('Fuel')] });
+    kit.leads.booked.set(SWIFT, [LEAD_ANIL]); // the buyer's booking is confirmed
     await newEntry({ ...car, kind: 'income', amountPaise: 5_000_000, note: 'Token' });
     await newEntry({ ...car, kind: 'income', amountPaise: 51_000_000, note: 'Balance' });
 

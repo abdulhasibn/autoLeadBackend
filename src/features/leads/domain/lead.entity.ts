@@ -278,7 +278,56 @@ export class Lead {
     this.transitionTo(next, at);
   }
 
+  /**
+   * An admin undoes a mistaken conversion: back to a confirmed booking on the
+   * same car. The only way out of `converted`.
+   */
+  reopenConversion(at: Date): void {
+    this.assertLive();
+    if (this.statusValue.value !== 'converted' || this.vehicleIdValue === null) {
+      throw new BusinessRuleViolationError(
+        'LEAD_NOT_CONVERTED',
+        'Only a converted lead with a vehicle can be reopened',
+      );
+    }
+    this.statusValue = LeadStatus.create('booking_confirmed');
+    this.statusChanged = true;
+    this.updatedAtValue = at;
+  }
+
+  /**
+   * Puts a lead back how it was before a sale that didn't complete (#33): the
+   * status and car it had before it was linked and booked for the sale. Never
+   * used on a closed lead, so a finished sale can't be undone this way.
+   */
+  restoreAfterFailedSale(status: LeadStatus, vehicleId: VehicleId | null, at: Date): void {
+    this.assertOpen('Cannot restore a closed lead');
+    if (this.statusValue.value !== status.value) {
+      this.statusValue = status;
+      this.statusChanged = true;
+    }
+    this.vehicleIdValue = vehicleId;
+    this.updatedAtValue = at;
+  }
+
+  /** Throws LEAD_CLOSED for a converted or lost lead. */
+  ensureOpen(message: string): void {
+    this.assertOpen(message);
+  }
+
   /** Another lead bought this lead's vehicle: release the vehicle and park the lead. */
+  /**
+   * The customer was reached on a follow-up: a `new` lead moves to
+   * `in_progress`. Any other status is left alone. Returns whether it moved.
+   */
+  markCustomerReached(at: Date): boolean {
+    if (this.statusValue.value !== 'new') {
+      return false;
+    }
+    this.transitionTo(LeadStatus.inProgress(), at);
+    return true;
+  }
+
   markVehicleUnavailable(at: Date): void {
     this.transitionTo(LeadStatus.vehicleUnavailable(), at);
     this.vehicleIdValue = null;

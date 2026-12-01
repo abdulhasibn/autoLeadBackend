@@ -23,6 +23,13 @@ export class RecordVehicleSaleController {
             vehicleId: params.vehicleId,
             finalisedPricePaise: body.finalisedPrice,
             soldOn: body.soldOn,
+            leadId: body.leadId,
+            keepOverpayment: body.keepOverpayment,
+            buyerPayments: body.buyerPayments,
+            buyerPayment:
+              body.buyerPayment === null
+                ? null
+                : { amountPaise: body.buyerPayment.amount, paidOn: body.buyerPayment.paidOn },
           },
           ctx,
         );

@@ -1,13 +1,11 @@
 import type { AuthenticatedContext } from '../../../../domain/shared/auth-context';
 import { toVehicleId } from '../../../../domain/shared/vehicle-id';
 import type { Clock } from '../../../../shared/clock/clock';
-import type { FinanceEntry } from '../../domain/finance-entry.entity';
 import type { IFinanceEntryQueries } from '../../domain/finance-entry.queries';
 import type { IFinanceVehicleLookup } from '../../domain/finance-vehicle-lookup.port';
-import { MAX_LEDGER_ROWS } from '../../domain/finance.constants';
 import { VehicleDeal } from '../../domain/vehicle-deal.entity';
 import type { IVehicleDealQueries } from '../../domain/vehicle-deal.queries';
-import { calculateVehicleMoney } from '../../domain/vehicle-money';
+import { NO_CURRENT_BUYERS, VehicleMoneyTally } from '../../domain/vehicle-money';
 import { compareQuotesNewestFirst, type VehicleQuote } from '../../domain/vehicle-quote.entity';
 import type { IVehicleQuoteQueries } from '../../domain/vehicle-quote.queries';
 import {
@@ -15,6 +13,7 @@ import {
   type VehicleFinanceSummaryDto,
 } from '../dtos/vehicle-finance.dto';
 import type { FinancePolicy } from '../policies/finance.policy';
+import type { CarBuyers } from '../services/car-buyers';
 import type { EntrySealer } from '../services/entry.sealer';
 import type { FinanceSessionService } from '../services/finance-session.service';
 import type { QuoteSealer } from '../services/quote.sealer';
@@ -33,6 +32,7 @@ export class ListVehicleFinanceSummariesUseCase {
     private readonly entrySealer: EntrySealer,
     private readonly quoteSealer: QuoteSealer,
     private readonly clock: Clock,
+    private readonly carBuyers: CarBuyers,
   ) {}
 
   async execute(
@@ -52,12 +52,13 @@ export class ListVehicleFinanceSummariesUseCase {
         this.dealSealer.open(row, cipher),
       ]),
     );
-    const entriesByCar = new Map<string, FinanceEntry[]>();
-    const page = await this.entries.list({ vehicleIds: ids, maxRows: MAX_LEDGER_ROWS });
-    for (const row of page.rows) {
-      const entry = this.entrySealer.open(row, cipher);
-      if (entry.vehicleId !== null) {
-        entriesByCar.set(entry.vehicleId, [...(entriesByCar.get(entry.vehicleId) ?? []), entry]);
+    // Every entry counts toward a car's money, so read them all, not a capped list.
+    const tallies = new Map(ids.map((id) => [id as string, new VehicleMoneyTally()]));
+    for await (const page of this.entries.scan({ vehicleIds: ids })) {
+      for (const row of page) {
+        if (row.vehicleId !== null) {
+          tallies.get(row.vehicleId)?.add(this.entrySealer.open(row, cipher));
+        }
       }
     }
     const latestQuote = new Map<string, VehicleQuote>();
@@ -69,22 +70,26 @@ export class ListVehicleFinanceSummariesUseCase {
       }
     }
 
-    const saleModels = new Map(
-      (await this.vehicles.findMany(ids)).map((car) => [car.id as string, car.saleModel]),
+    const cars = new Map((await this.vehicles.findMany(ids)).map((car) => [car.id as string, car]));
+    const { buyers } = await this.carBuyers.resolve(
+      [...cars.values()].map((vehicle) => ({
+        vehicle,
+        tally: tallies.get(vehicle.id) ?? new VehicleMoneyTally(),
+      })),
     );
     const now = this.clock.now();
     return ids.map((vehicleId) => {
       const deal = deals.get(vehicleId) ?? VehicleDeal.empty(vehicleId, null, now);
-      const saleModel = saleModels.get(vehicleId) ?? 'purchase';
+      const saleModel = cars.get(vehicleId)?.saleModel ?? 'purchase';
       return toVehicleFinanceSummaryDto({
         vehicleId,
         saleModel,
         deal,
-        money: calculateVehicleMoney({
+        money: (tallies.get(vehicleId) ?? new VehicleMoneyTally()).finish({
           saleModel,
           terms: deal.terms,
           finalisedPrice: deal.sale?.finalisedPrice ?? null,
-          entries: entriesByCar.get(vehicleId) ?? [],
+          buyers: buyers.get(vehicleId) ?? NO_CURRENT_BUYERS,
         }),
         currentQuote: latestQuote.get(vehicleId) ?? null,
       });

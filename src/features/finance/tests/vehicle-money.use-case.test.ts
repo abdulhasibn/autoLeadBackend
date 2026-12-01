@@ -34,7 +34,11 @@ import {
   SWIFT,
   TEST_KDF,
   createFinanceTestKit,
+  markCarSold,
   type FinanceTestKit,
+  carBuyers,
+  makeCreateEntry,
+  makeSetDeal,
 } from './fakes';
 
 describe('car money', () => {
@@ -88,17 +92,7 @@ describe('car money', () => {
     ).execute({ sessionToken: token, includeArchived: false }, ADMIN);
     tagIds = Object.fromEntries(tags.map((t) => [t.name, t.id]));
 
-    createEntry = new CreateFinanceEntryUseCase(
-      k.policy,
-      k.sessionService,
-      k.entries,
-      k.tags,
-      k.vehicles,
-      k.entrySealer,
-      k.tagSealer,
-      k.clock,
-      k.ids,
-    );
+    createEntry = makeCreateEntry(k);
     getFinance = new GetVehicleFinanceUseCase(
       k.policy,
       k.sessionService,
@@ -113,22 +107,21 @@ describe('car money', () => {
       k.quoteSealer,
       k.tagSealer,
       k.clock,
+      carBuyers(k),
     );
-    setDeal = new SetVehicleDealUseCase(
-      k.policy,
-      k.sessionService,
-      k.vehicles,
-      k.deals,
-      k.dealSealer,
-      k.clock,
-    );
+    setDeal = makeSetDeal(k);
     recordSale = new RecordVehicleSaleUseCase(
       k.policy,
       k.sessionService,
       k.vehicles,
+      k.leadConversion,
       k.deals,
       k.dealSealer,
+      k.entries,
+      k.entrySealer,
       k.clock,
+      k.entries,
+      k.ids,
     );
     clearSale = new ClearVehicleSaleUseCase(
       k.policy,
@@ -136,6 +129,10 @@ describe('car money', () => {
       k.deals,
       k.dealSealer,
       k.clock,
+      k.vehicles,
+      k.entries,
+      k.entries,
+      k.entrySealer,
     );
     addQuote = new AddVehicleQuoteUseCase(
       k.policy,
@@ -172,6 +169,7 @@ describe('car money', () => {
       k.entrySealer,
       k.quoteSealer,
       k.clock,
+      carBuyers(k),
     );
     awaiting = new ListVehiclesAwaitingSalePriceUseCase(k.policy, k.sessionService, k.vehicles);
   });
@@ -234,12 +232,14 @@ describe('car money', () => {
       },
       ADMIN,
     );
+    markCarSold(kit, SWIFT);
     await recordSale.execute(
       {
         sessionToken: token,
         vehicleId: SWIFT,
         finalisedPricePaise: 56_000_000,
         soldOn: '2026-10-25',
+        leadId: null,
       },
       ADMIN,
     );
@@ -298,12 +298,14 @@ describe('car money', () => {
 
   it('replaces terms, keeps the listed price unless sent, and keeps the sale', async () => {
     await deal(SWIFT, 50_000_000, 58_500_000);
+    markCarSold(kit, SWIFT);
     await recordSale.execute(
       {
         sessionToken: token,
         vehicleId: SWIFT,
         finalisedPricePaise: 56_000_000,
         soldOn: '2026-10-25',
+        leadId: null,
       },
       ADMIN,
     );
@@ -318,12 +320,14 @@ describe('car money', () => {
   });
 
   it('records the sale price before terms exist, and clears it', async () => {
+    markCarSold(kit, CRETA);
     const recorded = await recordSale.execute(
       {
         sessionToken: token,
         vehicleId: CRETA,
         finalisedPricePaise: 70_000_000,
         soldOn: '2026-10-30',
+        leadId: null,
       },
       ADMIN,
     );
@@ -336,6 +340,221 @@ describe('car money', () => {
       (await getFinance.execute({ sessionToken: token, vehicleId: CRETA }, ADMIN)).sale,
     ).toBeNull();
     expect(kit.deals.rows.get(CRETA)?.payload).toBeNull();
+  });
+
+  describe('closing the sale against a lead', () => {
+    const sale = (leadId: string | null, finalisedPricePaise = 70_000_000) =>
+      recordSale.execute(
+        {
+          sessionToken: token,
+          vehicleId: CRETA,
+          finalisedPricePaise,
+          soldOn: '2026-11-01',
+          leadId,
+        },
+        ADMIN,
+      );
+
+    it('needs a booked lead while the car is not sold, and saves nothing without one', async () => {
+      await expect(sale(null)).rejects.toMatchObject({ code: 'SALE_NEEDS_BOOKED_LEAD' });
+      await expect(sale(LEAD_ANIL)).rejects.toMatchObject({ code: 'SALE_LEAD_NOT_BOOKED' });
+      expect(kit.deals.rows.get(CRETA)).toBeUndefined();
+      expect(kit.vehicles.cars.get(CRETA)?.status).toBe('open');
+    });
+
+    it('shows the booked leads, converts the chosen one and records the price', async () => {
+      kit.leads.booked.set(CRETA, [LEAD_ANIL]);
+      const before = await getFinance.execute({ sessionToken: token, vehicleId: CRETA }, ADMIN);
+      expect(before.vehicle.status).toBe('open');
+      expect(before.bookedLeads).toEqual([
+        { id: LEAD_ANIL, name: 'Anil Kumar', phone: '+919876500001' },
+      ]);
+
+      const recorded = await sale(LEAD_ANIL);
+
+      expect(recorded.sale).toMatchObject({ finalisedPrice: 700000, soldOn: '2026-11-01' });
+      expect(kit.leadConversion.converted).toEqual([{ vehicleId: CRETA, leadId: LEAD_ANIL }]);
+      const after = await getFinance.execute({ sessionToken: token, vehicleId: CRETA }, ADMIN);
+      expect(after.vehicle.status).toBe('sold');
+      expect(after.bookedLeads).toEqual([]);
+    });
+
+    it('checks the price before converting the lead', async () => {
+      kit.leads.booked.set(CRETA, [LEAD_ANIL]);
+      await expect(sale(LEAD_ANIL, 0)).rejects.toBeInstanceOf(BusinessRuleViolationError);
+      expect(kit.leadConversion.converted).toEqual([]);
+      expect(kit.vehicles.cars.get(CRETA)?.status).toBe('open');
+    });
+
+    describe('with the buyer’s payment (#32, #33)', () => {
+      const saleWithPayment = (amountPaise: number, finalisedPricePaise = 70_000_000) =>
+        recordSale.execute(
+          {
+            sessionToken: token,
+            vehicleId: CRETA,
+            finalisedPricePaise,
+            soldOn: '2026-11-01',
+            leadId: LEAD_ANIL,
+            buyerPayment: { amountPaise, paidOn: '2026-11-01' },
+          },
+          ADMIN,
+        );
+      const buyerRows = () =>
+        [...kit.entries.rows.values()].filter((row) => row.vehicleId === CRETA);
+      const money = () => getFinance.execute({ sessionToken: token, vehicleId: CRETA }, ADMIN);
+
+      it('saves the sale and the payment together', async () => {
+        kit.leads.booked.set(CRETA, [LEAD_ANIL]);
+
+        await saleWithPayment(20_000_000);
+
+        const after = await money();
+        expect(after.sale).toMatchObject({ finalisedPrice: 700000 });
+        expect(after.receivedFromBuyer).toBe(200000);
+        expect(after.owedByBuyer).toBe(500000);
+        expect(buyerRows()).toHaveLength(1);
+      });
+
+      it('counts the payment against the price, refusing before writing anything', async () => {
+        kit.leads.booked.set(CRETA, [LEAD_ANIL]);
+
+        await expect(saleWithPayment(80_000_000)).rejects.toMatchObject({
+          code: 'SALE_PRICE_BELOW_RECEIVED',
+        });
+        expect(buyerRows()).toHaveLength(0);
+        expect(kit.leadConversion.converted).toEqual([]);
+      });
+
+      it('removes the payment when the lead conversion fails', async () => {
+        // LEAD_ANIL is not booked on this car, so the conversion is refused.
+        await expect(saleWithPayment(20_000_000)).rejects.toMatchObject({
+          code: 'SALE_LEAD_NOT_BOOKED',
+        });
+        expect(buyerRows().every((row) => row.deletedAt !== null)).toBe(true);
+        expect((await money()).receivedFromBuyer).toBe(0);
+        expect(kit.deals.rows.get(CRETA)).toBeUndefined();
+      });
+
+      it('removes the payment when saving the price fails, so a retry does not double it', async () => {
+        kit.leads.booked.set(CRETA, [LEAD_ANIL]);
+        const save = kit.deals.save.bind(kit.deals);
+        kit.deals.save = async () => {
+          throw new Error('network blip');
+        };
+
+        await expect(saleWithPayment(20_000_000)).rejects.toThrow('network blip');
+        expect((await money()).receivedFromBuyer).toBe(0);
+
+        // Retry: the car is sold by now, so the price and one payment land.
+        kit.deals.save = save;
+        await recordSale.execute(
+          {
+            sessionToken: token,
+            vehicleId: CRETA,
+            finalisedPricePaise: 70_000_000,
+            soldOn: '2026-11-01',
+            leadId: null,
+            buyerPayment: { amountPaise: 20_000_000, paidOn: '2026-11-01' },
+          },
+          ADMIN,
+        );
+        expect((await money()).receivedFromBuyer).toBe(200000);
+      });
+    });
+
+    it('a car already sold through the CRM takes the price alone', async () => {
+      markCarSold(kit, CRETA);
+      await sale(null);
+      expect(kit.leadConversion.converted).toEqual([]);
+      expect(
+        (await getFinance.execute({ sessionToken: token, vehicleId: CRETA }, ADMIN)).sale,
+      ).toMatchObject({ finalisedPrice: 700000 });
+    });
+  });
+
+  describe('a price below what the buyer has paid (#31)', () => {
+    const sale = (
+      finalisedPricePaise: number,
+      extra: { leadId?: string | null; keepOverpayment?: boolean } = {},
+    ) =>
+      recordSale.execute(
+        {
+          sessionToken: token,
+          vehicleId: CRETA,
+          finalisedPricePaise,
+          soldOn: '2026-11-01',
+          leadId: extra.leadId ?? null,
+          ...(extra.keepOverpayment === undefined
+            ? {}
+            : { keepOverpayment: extra.keepOverpayment }),
+        },
+        ADMIN,
+      );
+    const buyerPaid = (amountPaise: number) =>
+      entry({ kind: 'income', purpose: 'sale', vehicleId: CRETA, amountPaise });
+
+    it('refuses to lower the price below the payments, with both amounts', async () => {
+      markCarSold(kit, CRETA);
+      await sale(50_000_000);
+      await buyerPaid(50_000_000);
+
+      const refused = sale(45_000_000);
+
+      await expect(refused).rejects.toMatchObject({
+        code: 'SALE_PRICE_BELOW_RECEIVED',
+        details: { receivedFromBuyer: 500000, finalisedPrice: 450000 },
+      });
+      expect(
+        (await getFinance.execute({ sessionToken: token, vehicleId: CRETA }, ADMIN)).sale,
+      ).toMatchObject({ finalisedPrice: 500000 });
+    });
+
+    it('adds up every payment from the buyer', async () => {
+      markCarSold(kit, CRETA);
+      await buyerPaid(20_000_000);
+      await buyerPaid(30_000_000);
+      await entry({ kind: 'expense', vehicleId: CRETA, amountPaise: 90_000_000 });
+
+      await expect(sale(49_999_900)).rejects.toMatchObject({
+        code: 'SALE_PRICE_BELOW_RECEIVED',
+      });
+      await expect(sale(50_000_000)).resolves.toMatchObject({
+        sale: { finalisedPrice: 500000 },
+      });
+    });
+
+    it('saves a price at or above the payments, or with no payments at all', async () => {
+      markCarSold(kit, CRETA);
+      await expect(sale(10_000_000)).resolves.toBeDefined();
+      await buyerPaid(10_000_000);
+      await expect(sale(10_000_000)).resolves.toBeDefined();
+      await expect(sale(60_000_000)).resolves.toMatchObject({
+        sale: { finalisedPrice: 600000 },
+      });
+    });
+
+    it('keeps a real overpayment when asked', async () => {
+      markCarSold(kit, CRETA);
+      await buyerPaid(50_000_000);
+
+      await sale(45_000_000, { keepOverpayment: true });
+
+      const money = await getFinance.execute({ sessionToken: token, vehicleId: CRETA }, ADMIN);
+      expect(money.sale).toMatchObject({ finalisedPrice: 450000 });
+      expect(money.owedByBuyer).toBe(-50000);
+    });
+
+    it('refuses before converting the lead, so nothing changes', async () => {
+      kit.leads.booked.set(CRETA, [LEAD_ANIL]);
+      await buyerPaid(50_000_000);
+
+      await expect(sale(45_000_000, { leadId: LEAD_ANIL })).rejects.toMatchObject({
+        code: 'SALE_PRICE_BELOW_RECEIVED',
+      });
+      expect(kit.leadConversion.converted).toEqual([]);
+      expect(kit.vehicles.cars.get(CRETA)?.status).toBe('open');
+      expect(kit.deals.rows.get(CRETA)).toBeUndefined();
+    });
   });
 
   it('lists sold cars without a recorded sale', async () => {
@@ -352,6 +571,7 @@ describe('car money', () => {
         vehicleId: CRETA,
         finalisedPricePaise: 70_000_000,
         soldOn: '2026-10-30',
+        leadId: null,
       },
       ADMIN,
     );
@@ -514,12 +734,14 @@ describe('car money', () => {
     expect(set.deal).toMatchObject({ commissionPercent: 4, purchaseRate: null });
 
     await entry({ vehicleId: BALENO, amountPaise: 1_000_000 }); // ₹10,000 cost
+    markCarSold(kit, BALENO);
     await recordSale.execute(
       {
         sessionToken: token,
         vehicleId: BALENO,
         finalisedPricePaise: 50_000_000,
         soldOn: '2026-10-25',
+        leadId: null,
       },
       ADMIN,
     );

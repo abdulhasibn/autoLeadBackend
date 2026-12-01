@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from 'express';
+import type { ErrorDetailValue } from '../../../domain/errors/business-rule-violation.error';
 import { ZodError } from 'zod';
 
 import { AuthenticationRequiredError } from '../../../domain/errors/authentication-required.error';
@@ -17,7 +18,7 @@ interface ErrorResponseBody {
   readonly error: {
     readonly code: string;
     readonly message: string;
-    readonly details?: Readonly<Record<string, string | number>>;
+    readonly details?: Readonly<Record<string, ErrorDetailValue>>;
   };
 }
 
@@ -124,10 +125,15 @@ function mapError(
     .find((mapping): mapping is HttpErrorMapping => mapping !== null);
 
   if (featureMapping !== undefined) {
-    return {
-      status: featureMapping.status,
-      body: { error: { code: featureMapping.code, message: featureMapping.message } },
-    };
+    const error =
+      featureMapping.details === undefined
+        ? { code: featureMapping.code, message: featureMapping.message }
+        : {
+            code: featureMapping.code,
+            message: featureMapping.message,
+            details: featureMapping.details,
+          };
+    return { status: featureMapping.status, body: { error } };
   }
 
   return {

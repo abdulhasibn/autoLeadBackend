@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ForbiddenActionError } from '../../../domain/errors/forbidden-action.error';
+import { CalendarDate } from '../../../domain/shared/calendar-date.value-object';
 import type { CreateFinanceEntryCommand } from '../application/dtos/create-finance-entry-command';
 import { FinanceLockedError } from '../application/errors/finance-locked.error';
 import { FinanceReportData } from '../application/services/finance-report-data';
 import { ConfirmVaultUseCase } from '../application/use-cases/confirm-vault.use-case';
-import { CreateFinanceEntryUseCase } from '../application/use-cases/create-finance-entry.use-case';
 import { GetCashFlowUseCase } from '../application/use-cases/get-cash-flow.use-case';
 import { GetDuesReportUseCase } from '../application/use-cases/get-dues-report.use-case';
 import { GetFinanceSummaryUseCase } from '../application/use-cases/get-finance-summary.use-case';
@@ -13,9 +13,12 @@ import { GetProfitAndLossUseCase } from '../application/use-cases/get-profit-and
 import { GetStockReportUseCase } from '../application/use-cases/get-stock-report.use-case';
 import { GetVehicleProfitReportUseCase } from '../application/use-cases/get-vehicle-profit-report.use-case';
 import { RecordVehicleSaleUseCase } from '../application/use-cases/record-vehicle-sale.use-case';
-import { SetVehicleDealUseCase } from '../application/use-cases/set-vehicle-deal.use-case';
 import { SetupVaultUseCase } from '../application/use-cases/setup-vault.use-case';
 import { UnlockVaultUseCase } from '../application/use-cases/unlock-vault.use-case';
+import { toFinanceEntryId } from '../domain/finance-entry-id';
+import { FinanceEntry } from '../domain/finance-entry.entity';
+import { MAX_LEDGER_ROWS } from '../domain/finance.constants';
+import { Money } from '../domain/money.value-object';
 import {
   ADMIN,
   BALENO,
@@ -26,8 +29,12 @@ import {
   SHOWROOM_B,
   SWIFT,
   TEST_KDF,
+  carBuyers,
   createFinanceTestKit,
+  markCarSold,
   type FinanceTestKit,
+  makeCreateEntry,
+  makeSetDeal,
 } from './fakes';
 
 const ADMIN_IN_A = { ...ADMIN, showroomId: SHOWROOM_A };
@@ -80,6 +87,7 @@ describe('finance reports', () => {
       k.dealSealer,
       k.entrySealer,
       k.quoteSealer,
+      carBuyers(k),
     );
     pnl = new GetProfitAndLossUseCase(k.policy, k.sessionService, data);
     cashFlow = new GetCashFlowUseCase(k.policy, k.sessionService, data);
@@ -100,32 +108,20 @@ describe('finance reports', () => {
 
   async function seed(): Promise<void> {
     const k = kit;
-    const create = new CreateFinanceEntryUseCase(
-      k.policy,
-      k.sessionService,
-      k.entries,
-      k.tags,
-      k.vehicles,
-      k.entrySealer,
-      k.tagSealer,
-      k.clock,
-      k.ids,
-    );
-    const setDeal = new SetVehicleDealUseCase(
-      k.policy,
-      k.sessionService,
-      k.vehicles,
-      k.deals,
-      k.dealSealer,
-      k.clock,
-    );
+    const create = makeCreateEntry(k);
+    const setDeal = makeSetDeal(k);
     const recordSale = new RecordVehicleSaleUseCase(
       k.policy,
       k.sessionService,
       k.vehicles,
+      k.leadConversion,
       k.deals,
       k.dealSealer,
+      k.entries,
+      k.entrySealer,
       k.clock,
+      k.entries,
+      k.ids,
     );
     const entry = (c: Partial<CreateFinanceEntryCommand>) =>
       create.execute(
@@ -174,12 +170,14 @@ describe('finance reports', () => {
       purpose: 'purchase',
     });
     await entry({ vehicleId: SWIFT, amountPaise: 4_500_000, entryDate: '2026-10-10' });
+    markCarSold(kit, SWIFT);
     await recordSale.execute(
       {
         sessionToken: token,
         vehicleId: SWIFT,
         finalisedPricePaise: 56_000_000,
         soldOn: '2026-10-25',
+        leadId: null,
       },
       ADMIN,
     );
@@ -291,26 +289,105 @@ describe('finance reports', () => {
       sales: 560000,
       landingCost: 547000,
       commissions: 0,
+      commissionSalesValue: 0,
       profit: 13000,
       carsMissingPurchaseRate: 0,
       uncountedSales: 0,
     });
   });
 
-  it('a car sold without a purchase rate stays out of sales and profit, and is flagged', async () => {
+  it("'Sales' means purchased cars on every screen; a commission car's price is shown apart", async () => {
+    const baleno = kit.vehicles.cars.get(BALENO);
+    if (baleno !== undefined) baleno.saleModel = 'commission';
+    await makeSetDeal(kit).execute(
+      {
+        sessionToken: token,
+        vehicleId: BALENO,
+        purchaseRatePaise: null,
+        commissionBasisPoints: 500,
+        purchasedOn: null,
+        ownerExpectedPricePaise: null,
+        minimumSellingPricePaise: null,
+        note: null,
+      },
+      ADMIN,
+    );
+    markCarSold(kit, BALENO);
     await new RecordVehicleSaleUseCase(
       kit.policy,
       kit.sessionService,
       kit.vehicles,
+      kit.leadConversion,
       kit.deals,
       kit.dealSealer,
+      kit.entries,
+      kit.entrySealer,
       kit.clock,
+      kit.entries,
+      kit.ids,
     ).execute(
       {
         sessionToken: token,
         vehicleId: BALENO,
         finalisedPricePaise: 30_000_000,
         soldOn: '2026-10-28',
+        leadId: null,
+      },
+      ADMIN,
+    );
+
+    const oct = (await pnl.execute(range(), ADMIN)).buckets[1];
+    const totals = (await pnl.execute(range(), ADMIN)).totals;
+    expect(oct).toMatchObject({
+      sales: 560000,
+      commissions: 15000,
+      commissionSalesValue: 300000,
+      carsSold: 2,
+    });
+
+    const cars = await vehicleProfit.execute(
+      {
+        sessionToken: token,
+        from: '2026-10-01',
+        to: '2026-10-31',
+        showroomId: null,
+        sort: 'profit',
+      },
+      ADMIN,
+    );
+    expect(cars.totals).toMatchObject({
+      cars: 2,
+      sales: 560000,
+      commissionSalesValue: 300000,
+      commissions: 15000,
+    });
+    // The two reports agree on "Sales"; the owners' car is not in either.
+    expect(totals.sales).toBe(cars.totals.sales);
+    // Commission-car value is information only: profit is unchanged by it.
+    expect(cars.totals.profit).toBe(13000 + 15000);
+  });
+
+  it('a car sold without a purchase rate stays out of sales and profit, and is flagged', async () => {
+    markCarSold(kit, BALENO);
+    await new RecordVehicleSaleUseCase(
+      kit.policy,
+      kit.sessionService,
+      kit.vehicles,
+      kit.leadConversion,
+      kit.deals,
+      kit.dealSealer,
+      kit.entries,
+      kit.entrySealer,
+      kit.clock,
+      kit.entries,
+      kit.ids,
+    ).execute(
+      {
+        sessionToken: token,
+        vehicleId: BALENO,
+        finalisedPricePaise: 30_000_000,
+        soldOn: '2026-10-28',
+        leadId: null,
       },
       ADMIN,
     );
@@ -345,6 +422,7 @@ describe('finance reports', () => {
       sales: 560000,
       landingCost: 547000,
       commissions: 0,
+      commissionSalesValue: 0,
       profit: 13000,
       carsMissingPurchaseRate: 1,
       uncountedSales: 300000,
@@ -361,7 +439,7 @@ describe('finance reports', () => {
         owedByBuyer: null,
       }),
     ]);
-    expect(report.totals).toEqual({ owedToSellers: 200000, owedByBuyers: 0 });
+    expect(report.totals).toEqual({ owedToSellers: 200000, owedByBuyers: 0, owedBackToBuyers: 0 });
   });
 
   it('stock: the unsold Creta; dropped cars stay, sold and deleted cars do not', async () => {
@@ -381,11 +459,135 @@ describe('finance reports', () => {
         commissionPercent: null,
         costs: 8000,
         landingCost: 408000,
+        paidToSeller: 200000,
+        moneyInStock: 208000,
         currentQuote: null,
         listedPrice: null,
       },
     ]);
-    expect(report.totals).toEqual({ cars: 1, moneyInStock: 408000 });
+    expect(report.totals).toEqual({ cars: 1, moneyInStock: 208000 });
+  });
+
+  describe('stock is cash actually paid (BE-78)', () => {
+    const entryFor = (vehicleId: string, rupees: number, purpose: 'purchase' | 'cost') =>
+      makeCreateEntry(kit).execute(
+        {
+          sessionToken: token,
+          kind: 'expense',
+          amountPaise: rupees * 100,
+          entryDate: '2026-10-20',
+          purpose,
+          tagIds: [],
+          vehicleId,
+          showroomId: null,
+          party: null,
+          note: null,
+        },
+        ADMIN_IN_A,
+      );
+
+    it('AC1: an agreed rate with nothing paid shows Rs 0 (car still listed)', async () => {
+      // Baleno: rate 8,80,000, nothing paid.
+      await makeSetDeal(kit).execute(
+        {
+          sessionToken: token,
+          vehicleId: BALENO,
+          purchaseRatePaise: 88_000_000,
+          commissionBasisPoints: null,
+          purchasedOn: null,
+          ownerExpectedPricePaise: null,
+          minimumSellingPricePaise: null,
+          note: null,
+        },
+        ADMIN,
+      );
+      const report = await stock.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      const row = report.items.find((i) => i.vehicle.id === BALENO);
+      expect(row).toMatchObject({
+        purchaseRate: 880000,
+        landingCost: 880000,
+        paidToSeller: 0,
+        moneyInStock: 0,
+      });
+    });
+
+    it('AC2/AC6/AC4: paid plus a cost; rate stays separate; report = summary = sum of rows', async () => {
+      await makeSetDeal(kit).execute(
+        {
+          sessionToken: token,
+          vehicleId: BALENO,
+          purchaseRatePaise: 88_000_000,
+          commissionBasisPoints: null,
+          purchasedOn: null,
+          ownerExpectedPricePaise: null,
+          minimumSellingPricePaise: null,
+          note: null,
+        },
+        ADMIN,
+      );
+      await entryFor(BALENO, 300_000, 'purchase');
+      await entryFor(BALENO, 20_000, 'cost');
+      const report = await stock.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      const row = report.items.find((i) => i.vehicle.id === BALENO);
+      expect(row).toMatchObject({ moneyInStock: 320000, purchaseRate: 880000 });
+      const sum = report.items.reduce((t, i) => t + i.moneyInStock, 0);
+      expect(report.totals.moneyInStock).toBe(sum);
+      expect(report.totals.moneyInStock).toBe(208000 + 320000);
+      const s = await summary.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      expect(s.moneyInStock).toBe(report.totals.moneyInStock);
+    });
+
+    it('AC3: a commission car with an advance and no costs shows the advance', async () => {
+      const baleno = kit.vehicles.cars.get(BALENO);
+      if (baleno !== undefined) baleno.saleModel = 'commission';
+      await makeSetDeal(kit).execute(
+        {
+          sessionToken: token,
+          vehicleId: BALENO,
+          purchaseRatePaise: null,
+          commissionBasisPoints: 500,
+          purchasedOn: null,
+          ownerExpectedPricePaise: null,
+          minimumSellingPricePaise: null,
+          note: null,
+        },
+        ADMIN,
+      );
+      await entryFor(BALENO, 50_000, 'purchase');
+      const report = await stock.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      expect(report.items.find((i) => i.vehicle.id === BALENO)).toMatchObject({
+        saleModel: 'commission',
+        paidToSeller: 50000,
+        costs: 0,
+        landingCost: 0,
+        moneyInStock: 50000,
+      });
+      const s = await summary.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      expect(s.moneyInStock).toBe(208000 + 50000);
+    });
+
+    it('AC5: a sold car is not listed, even a commission car with only an advance', async () => {
+      const baleno = kit.vehicles.cars.get(BALENO);
+      if (baleno !== undefined) baleno.saleModel = 'commission';
+      await makeSetDeal(kit).execute(
+        {
+          sessionToken: token,
+          vehicleId: BALENO,
+          purchaseRatePaise: null,
+          commissionBasisPoints: 500,
+          purchasedOn: null,
+          ownerExpectedPricePaise: null,
+          minimumSellingPricePaise: null,
+          note: null,
+        },
+        ADMIN,
+      );
+      await entryFor(BALENO, 50_000, 'purchase');
+      markCarSold(kit, BALENO);
+      const report = await stock.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      expect(report.items.map((i) => i.vehicle.id)).not.toContain(SWIFT);
+      expect(report.items.map((i) => i.vehicle.id)).not.toContain(BALENO);
+    });
   });
 
   it('summary: month to date in India against the same span of October', async () => {
@@ -395,6 +597,8 @@ describe('finance reports', () => {
       from: '2026-11-01',
       to: '2026-11-03',
       sales: 0,
+      commissions: 0,
+      commissionSalesValue: 0,
       netProfit: -87000,
       businessExpenses: 85000,
       cashIn: 0,
@@ -408,10 +612,113 @@ describe('finance reports', () => {
       businessExpenses: 85000,
     });
     expect(s).toMatchObject({
-      moneyInStock: 408000,
+      moneyInStock: 208000,
       owedToSellers: 200000,
       owedByBuyers: 0,
       awaitingSalePrice: 0,
+    });
+  });
+
+  /** Seals `count` one-rupee business expenses on `date` straight into the ledger. */
+  async function bulkExpenses(count: number, date: string): Promise<void> {
+    const { cipher } = await kit.sessionService.open(ADMIN, token);
+    for (let i = 0; i < count; i += 1) {
+      const entry = FinanceEntry.create({
+        id: toFinanceEntryId(kit.ids.generate()),
+        kind: 'expense',
+        amount: Money.ofPaise(100),
+        entryDate: CalendarDate.create(date),
+        purpose: null,
+        tagIds: [],
+        vehicleId: null,
+        showroomId: SHOWROOM_A,
+        party: null,
+        note: null,
+        recordedBy: ADMIN.userId,
+        now: kit.clock.now(),
+      });
+      await kit.entries.save(kit.entrySealer.seal(entry, cipher));
+    }
+  }
+
+  // Regression: reports used to read only the newest MAX_LEDGER_ROWS entries,
+  // so the oldest ones (a car's purchase payments, last month's rent) fell out
+  // of the totals once the ledger grew past the cap.
+  describe(`with more than ${MAX_LEDGER_ROWS} entries`, () => {
+    const BULK = MAX_LEDGER_ROWS + 1;
+
+    beforeEach(async () => {
+      kit.entries.scanPageSize = 700;
+      // Newer than every seeded entry, so a newest-first cap drops the seed.
+      await bulkExpenses(BULK, '2026-11-15');
+    });
+
+    it('stock, dues and summary still count the oldest entries', async () => {
+      const stockReport = await stock.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      expect(stockReport.items).toEqual([
+        expect.objectContaining({
+          vehicle: { id: CRETA, label: 'Hyundai Creta · KA05CD5678' },
+          costs: 8000,
+          landingCost: 408000,
+          moneyInStock: 208000,
+        }),
+      ]);
+      expect(stockReport.totals).toEqual({ cars: 1, moneyInStock: 208000 });
+      expect(stockReport.truncated).toBe(false);
+
+      const duesReport = await dues.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      expect(duesReport.items).toEqual([
+        expect.objectContaining({
+          vehicle: { id: CRETA, label: 'Hyundai Creta · KA05CD5678' },
+          owedToSeller: 200000,
+        }),
+      ]);
+      expect(duesReport.totals).toEqual({
+        owedToSellers: 200000,
+        owedByBuyers: 0,
+        owedBackToBuyers: 0,
+      });
+      expect(duesReport.truncated).toBe(false);
+
+      const s = await summary.execute({ sessionToken: token, showroomId: null }, ADMIN);
+      expect(s).toMatchObject({
+        moneyInStock: 208000,
+        owedToSellers: 200000,
+        owedByBuyers: 0,
+        truncated: false,
+      });
+    });
+
+    it('a month-period P&L and cash flow still count every entry', async () => {
+      const report = await pnl.execute(range(), ADMIN);
+      const [, oct, nov] = report.buckets;
+
+      expect(oct).toMatchObject({
+        sales: 560000,
+        costOfSales: 545000,
+        businessExpenses: 85000,
+        netProfit: -70000,
+        carsSold: 1,
+      });
+      expect(nov).toMatchObject({
+        laterCarCosts: 2000,
+        businessExpenses: 85000 + BULK,
+        netProfit: -87000 - BULK,
+      });
+      expect(report.totals).toMatchObject({
+        businessExpenses: 170000 + BULK,
+        netProfit: -157000 - BULK,
+      });
+      expect(report.truncated).toBe(false);
+
+      const cash = await cashFlow.execute(range(), ADMIN);
+      expect(cash.totals).toMatchObject({
+        inFromBuyers: 560000,
+        outToSellers: 700000,
+        outCarCosts: 55000,
+        outBusiness: 170000 + BULK,
+      });
+      expect(cash.truncated).toBe(false);
     });
   });
 
