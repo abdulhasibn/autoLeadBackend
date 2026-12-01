@@ -1,7 +1,7 @@
 {
   "protectedBranches": ["main", "dev"],
   "branchPattern": "^(feat|fix|chore|docs|refactor|test|perf|db|ci|hotfix|claude)/[a-z0-9][a-z0-9._/-]*$",
-  "prodProjectRefs": ["tvfizfkunkcamrphrknc"],
+  "prodProjectRefs": ["bdjatzdckahmixnlbfug", "tvfizfkunkcamrphrknc"],
   "migrationsDir": "supabase/migrations",
   "migrationsLog": "docs/MIGRATIONS_LOG.md",
   "guardPaths": [
